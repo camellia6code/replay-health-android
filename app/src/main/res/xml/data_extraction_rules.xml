@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <!-- 메모·엽서(vault)만 백업. 건강 데이터는 앱에 캐시하지 않는다. -->
+    <cloud-backup>
+        <include domain="sharedpref" path="replay_vault.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="sharedpref" path="replay_vault.xml" />
+    </device-transfer>
+</data-extraction-rules>

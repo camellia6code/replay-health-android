@@ -1,0 +1,16 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+# Samsung Health Data SDK is not redistributed in this public repo.
+/app/libs/*.aar
+*.jks
+*.keystore
+build.log

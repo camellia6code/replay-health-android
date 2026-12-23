@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- replay-health-web public/assets/landscape.svg 를 옮김 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="324dp"
+    android:height="150dp"
+    android:viewportWidth="324"
+    android:viewportHeight="150">
+    <clip-path android:pathData="M0,16C0,7.16 7.16,0 16,0H308C316.84,0 324,7.16 324,16V134C324,142.84 316.84,150 308,150H16C7.16,150 0,142.84 0,134V16Z" />
+    <path android:fillColor="#D9E5CC" android:pathData="M0,0h324v150h-324z" />
+    <path android:fillColor="#F3D991" android:pathData="M242,42a24,24 0,1 0,48 0a24,24 0,1 0,-48 0z" />
+    <path android:fillColor="#8BAF91" android:pathData="M-50,150a155,85 0,1 0,310 0a155,85 0,1 0,-310 0z" />
+    <path android:fillColor="#345F50" android:pathData="M110,155a165,75 0,1 0,330 0a165,75 0,1 0,-330 0z" />
+</vector>

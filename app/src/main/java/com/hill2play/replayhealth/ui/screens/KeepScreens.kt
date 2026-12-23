@@ -230,6 +230,7 @@ fun StatesScreen(vm: AppViewModel, onBack: () -> Unit, onMissingExample: () -> U
                 ReplayButton("다시 확인", { vm.refreshConnection() }, secondary = true)
             }
         }
+        if (state == ConnectionState.Connected) ReplayButton("SDK 진단 (개발용)", onDiagnostics, secondary = true)
         if (repo.source == Source.SAMPLE) {
             MessageCard("지금은 샘플 기록을 사용해요", source = "웹앱과 같은 샘플 4일") {
                 BodyText("Samsung Health에 연결하면 내 실제 걸음 기록으로 바뀌어요.")
@@ -242,7 +243,6 @@ fun StatesScreen(vm: AppViewModel, onBack: () -> Unit, onMissingExample: () -> U
         MessageCard("문장을 만들지 못했다면") {
             BodyText("기록값만으로 만든 기본 문장을 보여 드립니다. 현재는 AI 호출 없이 기본 문장을 사용해요.")
         }
-        ReplayButton("SDK 진단 (개발용)", onDiagnostics, secondary = true)
         ReplayButton("샘플 기억 살펴보기", onHome)
         TextLink("이 기기의 메모·엽서 모두 삭제", { confirmClear = true }, danger = true)
         Small("Replay Health는 웰니스 목적의 앱이며 의료 진단이나 치료에 쓰지 않습니다.")

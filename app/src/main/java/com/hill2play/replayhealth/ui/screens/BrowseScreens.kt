@@ -164,7 +164,7 @@ fun ExploreScreen(
             is Load.Fail -> Failed(t.message)
             is Load.Ok -> {
                 val byDate = t.value.associateBy { it.date }
-                val chosen = (date?.let { byDate[it] }) ?: t.value.firstOrNull()
+                val chosen = (date?.let { byDate[it] }) ?: t.value.maxByOrNull { it.date }
                 if (asCalendar) {
                     MonthCalendar(shownMonth, byDate.keys, chosen?.date) { onChange(shownMonth, it) }
                 } else {

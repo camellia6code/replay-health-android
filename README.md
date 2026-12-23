@@ -50,7 +50,6 @@
 
 - 첫 실행 가능한 빌드를 위해 **단일 `app` 모듈**(패키지로 계층 분리), DI 없이 `AppViewModel`로 구성했습니다. 로드맵의 멀티모듈·Hilt·Room은 이후 단계에서 나눕니다.
 - 폰트는 시스템 산세리프/세리프를 씁니다(Noto Sans KR·Roboto Serif 번들은 이후).
-- **S1 정책(임시):** 하루에 시간 버킷이 하나라도 있으면 버킷이 없는 시간은 0보로 봅니다. `SDK 진단` 화면으로 실제 동작을 확인한 뒤 확정합니다.
-- 거리(`ActivitySummary.TOTAL_DISTANCE`)는 미터로 가정하고 km로 바꿉니다(S3에서 확인).
+- **S1~S4 확인 완료** ([docs/sdk-spike.md](docs/sdk-spike.md)): 하루 중 빈 시간은 0보, 하루 전체가 비면 기록 없음. 거리는 미터 단위, 시간별 합계는 Samsung Health 앱과 일치, 3년치 일별 조회 약 1초.
 
 Replay Health는 웰니스 목적의 앱이며 의료 진단이나 치료에 쓰지 않습니다.

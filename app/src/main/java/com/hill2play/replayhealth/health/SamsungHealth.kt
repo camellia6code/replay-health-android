@@ -104,8 +104,9 @@ object HealthErrorText {
 /**
  * 실데이터 저장소. 걸음은 SDK에서 aggregate만 가능(readData 불가)하므로 TOTAL 집계를 쓴다.
  *
- * S1 정책(임시): 하루에 버킷이 하나라도 있으면 빠진 시간은 0보로 본다. 폰은 항상 걸음을 재므로
- * SDK가 0보 시간을 버킷째 생략할 가능성이 크기 때문이다. 진단 화면으로 실제 동작을 확인한 뒤 확정한다.
+ * S1 정책(확정, docs/sdk-spike.md): SDK는 걸음 0인 시간을 버킷째 생략한다. 그래서 하루에 버킷이
+ * 하나라도 있으면 빠진 시간은 0보, 버킷이 하나도 없으면 그날은 기록 없음(null)으로 본다.
+ * 거리(TOTAL_DISTANCE)는 미터 단위로 확인됨(S3).
  */
 class SamsungHealthRepository(
     private val store: HealthDataStore,

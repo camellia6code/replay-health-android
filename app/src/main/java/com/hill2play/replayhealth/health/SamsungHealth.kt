@@ -21,6 +21,7 @@ import com.samsung.android.sdk.health.data.request.Ordering
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
+import java.time.ZoneId
 import kotlin.system.measureTimeMillis
 
 /** Samsung Health 연결 상태. 웹앱 `/states` 화면의 실제 버전. */
@@ -139,7 +140,7 @@ class SamsungHealthRepository(
         val result = linkedMapOf<Int, Int>()
         store.aggregateData(request).dataList.forEach { data ->
             val value = (data.value as Long?) ?: return@forEach
-            result[data.startLocalDateTime.hour] = value.toInt()
+            result[data.startTime.atZone(ZoneId.systemDefault()).hour] = value.toInt()
         }
         return result
     }
@@ -151,7 +152,7 @@ class SamsungHealthRepository(
             .build()
         return store.aggregateData(request).dataList.mapNotNull { data ->
             val value = (data.value as Long?) ?: return@mapNotNull null
-            DayTotal(data.startLocalDateTime.toLocalDate(), value.toInt())
+            DayTotal(data.startTime.atZone(ZoneId.systemDefault()).toLocalDate(), value.toInt())
         }
     }
 

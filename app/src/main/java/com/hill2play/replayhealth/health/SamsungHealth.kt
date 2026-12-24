@@ -2,10 +2,11 @@ package com.hill2play.replayhealth.health
 
 import android.app.Activity
 import android.content.Context
-import com.hill2play.replayhealth.data.HealthRepository
-import com.hill2play.replayhealth.model.Day
-import com.hill2play.replayhealth.model.DayTotal
-import com.hill2play.replayhealth.model.Source
+import com.hill2play.replayhealth.core.data.HealthRepository
+import com.hill2play.replayhealth.core.model.ConnectionState
+import com.hill2play.replayhealth.core.model.Day
+import com.hill2play.replayhealth.core.model.DayTotal
+import com.hill2play.replayhealth.core.model.Source
 import com.samsung.android.sdk.health.data.HealthDataService
 import com.samsung.android.sdk.health.data.HealthDataStore
 import com.samsung.android.sdk.health.data.error.HealthDataException
@@ -23,15 +24,6 @@ import java.time.LocalDateTime
 import java.time.YearMonth
 import java.time.ZoneId
 import kotlin.system.measureTimeMillis
-
-/** Samsung Health 연결 상태. 웹앱 `/states` 화면의 실제 버전. */
-sealed interface ConnectionState {
-    data object Checking : ConnectionState
-    data object Connected : ConnectionState
-    data object NeedPermission : ConnectionState
-    data class PlatformIssue(val code: Int?, val message: String, val resolvable: Boolean) : ConnectionState
-    data class Failed(val message: String) : ConnectionState
-}
 
 /**
  * HealthDataStore 획득, 권한 확인·요청, 오류 매핑을 맡는다.

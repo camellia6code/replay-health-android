@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,27 +13,18 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusable
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,23 +36,23 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.hill2play.replayhealth.AppViewModel
-import com.hill2play.replayhealth.model.FlowMode
-import com.hill2play.replayhealth.model.Source
-import com.hill2play.replayhealth.ui.components.Small
-import com.hill2play.replayhealth.ui.components.TextLink
-import com.hill2play.replayhealth.ui.screens.DayDetailScreen
-import com.hill2play.replayhealth.ui.screens.DiagnosticsScreen
-import com.hill2play.replayhealth.ui.screens.ExploreScreen
-import com.hill2play.replayhealth.ui.screens.HomeScreen
-import com.hill2play.replayhealth.ui.screens.MemoryScreen
-import com.hill2play.replayhealth.ui.screens.PostcardScreen
-import com.hill2play.replayhealth.ui.screens.ReplayScreen
-import com.hill2play.replayhealth.ui.screens.StatesScreen
-import com.hill2play.replayhealth.ui.screens.VaultScreen
-import com.hill2play.replayhealth.ui.theme.LocalReplayColors
-import com.hill2play.replayhealth.ui.theme.ReplayTheme
-import com.hill2play.replayhealth.ui.theme.ReplayType
+import com.hill2play.replayhealth.core.data.HealthSource
+import com.hill2play.replayhealth.core.designsystem.LocalNotify
+import com.hill2play.replayhealth.core.designsystem.LocalReplayColors
+import com.hill2play.replayhealth.core.designsystem.ReplayTheme
+import com.hill2play.replayhealth.core.designsystem.ReplayType
+import com.hill2play.replayhealth.core.designsystem.Small
+import com.hill2play.replayhealth.core.model.FlowMode
+import com.hill2play.replayhealth.core.model.Source
+import com.hill2play.replayhealth.feature.day.DayDetailScreen
+import com.hill2play.replayhealth.feature.day.ReplayScreen
+import com.hill2play.replayhealth.feature.explore.ExploreScreen
+import com.hill2play.replayhealth.feature.home.HomeScreen
+import com.hill2play.replayhealth.feature.memory.MemoryScreen
+import com.hill2play.replayhealth.feature.onboarding.DiagnosticsScreen
+import com.hill2play.replayhealth.feature.onboarding.StatesScreen
+import com.hill2play.replayhealth.feature.postcard.PostcardScreen
+import com.hill2play.replayhealth.feature.vault.VaultScreen
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.YearMonth
@@ -87,11 +77,8 @@ object Routes {
     fun postcard(date: LocalDate, mode: FlowMode, skip: Boolean = false) = "days/$date/postcard?mode=${mode.key}&skip=$skip"
 }
 
-/** 화면에서 알림(웹앱 `notice`)을 띄우는 통로. */
-val LocalNotify = staticCompositionLocalOf<(String) -> Unit> { {} }
-
 @Composable
-fun ReplayApp(vm: AppViewModel) {
+fun ReplayApp(health: HealthSource) {
     val nav = rememberNavController()
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: Routes.HOME
@@ -102,7 +89,7 @@ fun ReplayApp(vm: AppViewModel) {
         modeArg != null -> FlowMode.of(modeArg)
         else -> FlowMode.A
     }
-    val repo by vm.repository.collectAsStateWithLifecycle()
+    val repo by health.repository.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val notify: (String) -> Unit = { msg -> scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
@@ -132,7 +119,7 @@ fun ReplayApp(vm: AppViewModel) {
                         )
                     }
                     Box(Modifier.weight(1f)) {
-                        ReplayNavHost(nav, vm)
+                        ReplayNavHost(nav)
                     }
                     BottomNav(route) { nav.goTop(it) }
                 }
@@ -174,13 +161,20 @@ private fun BottomNav(route: String, onGo: (String) -> Unit) {
     }
 }
 
+/**
+ * 각 화면의 ViewModel은 Hilt가 만들고, 경로 인자(date·mode·skip 등)는 SavedStateHandle로 받는다.
+ * 여기서는 경로 정의와 화면 간 이동만 맡는다.
+ */
 @Composable
-private fun ReplayNavHost(nav: NavHostController, vm: AppViewModel) {
+private fun ReplayNavHost(nav: NavHostController) {
     val dateArg = navArgument("date") { type = NavType.StringType }
     val modeArg = navArgument("mode") { type = NavType.StringType; defaultValue = "a" }
+    fun NavHostController.date() = LocalDate.parse(currentBackStackEntry!!.arguments!!.getString("date"))
+    fun NavHostController.mode() = FlowMode.of(currentBackStackEntry!!.arguments?.getString("mode"))
+
     NavHost(nav, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
-            HomeScreen(vm,
+            HomeScreen(
                 onReplay = { nav.navigate(Routes.replay(it, FlowMode.A)) },
                 onExplore = { m -> nav.goTop(Routes.explore(m)) },
                 onStates = { nav.navigate(Routes.STATES) })
@@ -191,93 +185,57 @@ private fun ReplayNavHost(nav: NavHostController, vm: AppViewModel) {
                 navArgument("month") { type = NavType.StringType; defaultValue = "" },
                 navArgument("date") { type = NavType.StringType; defaultValue = "" },
             ),
-        ) { e ->
-            ExploreScreen(vm,
-                month = e.arguments?.getString("month")?.takeIf { it.isNotEmpty() }?.let(YearMonth::parse),
-                date = e.arguments?.getString("date")?.takeIf { it.isNotEmpty() }?.let(LocalDate::parse),
+        ) {
+            ExploreScreen(
                 onChange = { m, d -> nav.navigate(Routes.explore(m, d)) { popUpTo(Routes.EXPLORE) { inclusive = true } } },
                 onDetail = { nav.navigate(Routes.day(it)) })
         }
-        composable(Routes.DAY, arguments = listOf(dateArg, modeArg)) { e ->
-            val date = LocalDate.parse(e.arguments!!.getString("date"))
-            DayDetailScreen(vm, date,
+        composable(Routes.DAY, arguments = listOf(dateArg, modeArg)) {
+            DayDetailScreen(
                 onBack = { nav.popBackStack() },
                 onSelect = { nav.navigate(Routes.day(it)) { popUpTo(Routes.DAY) { inclusive = true } } },
-                onReplay = { nav.navigate(Routes.replay(date, FlowMode.B)) },
+                onReplay = { nav.navigate(Routes.replay(nav.date(), FlowMode.B)) },
                 onExplore = { nav.goTop(Routes.explore()) })
         }
-        composable(Routes.REPLAY, arguments = listOf(dateArg, modeArg)) { e ->
-            val date = LocalDate.parse(e.arguments!!.getString("date"))
-            val mode = FlowMode.of(e.arguments?.getString("mode"))
-            ReplayScreen(vm, date, mode,
+        composable(Routes.REPLAY, arguments = listOf(dateArg, modeArg)) {
+            ReplayScreen(
                 onBack = { nav.popBackStack() },
-                onNext = { nav.navigate(if (mode == FlowMode.A) Routes.memory(date, mode) else Routes.postcard(date, mode)) },
-                onPostcard = { nav.navigate(Routes.postcard(date, mode)) },
+                onNext = {
+                    val date = nav.date(); val mode = nav.mode()
+                    nav.navigate(if (mode == FlowMode.A) Routes.memory(date, mode) else Routes.postcard(date, mode))
+                },
+                onPostcard = { nav.navigate(Routes.postcard(nav.date(), nav.mode())) },
                 onExplore = { nav.goTop(Routes.explore()) })
         }
-        composable(Routes.MEMORY, arguments = listOf(dateArg, modeArg)) { e ->
-            val date = LocalDate.parse(e.arguments!!.getString("date"))
-            val mode = FlowMode.of(e.arguments?.getString("mode"))
-            MemoryScreen(vm, date,
+        composable(Routes.MEMORY, arguments = listOf(dateArg, modeArg)) {
+            MemoryScreen(
                 onBack = { nav.popBackStack() },
-                onPostcard = { skip -> nav.navigate(Routes.postcard(date, mode, skip)) },
+                onPostcard = { skip -> nav.navigate(Routes.postcard(nav.date(), nav.mode(), skip)) },
                 onExplore = { nav.goTop(Routes.explore()) })
         }
         composable(
             Routes.POSTCARD,
             arguments = listOf(dateArg, modeArg, navArgument("skip") { type = NavType.BoolType; defaultValue = false }),
-        ) { e ->
-            val date = LocalDate.parse(e.arguments!!.getString("date"))
-            PostcardScreen(vm, date, skipInitially = e.arguments?.getBoolean("skip") ?: false,
+        ) {
+            PostcardScreen(
                 onBack = { nav.popBackStack() },
                 onVault = { nav.goTop(Routes.VAULT) },
                 onExplore = { nav.goTop(Routes.explore()) })
         }
         composable(Routes.VAULT) {
-            VaultScreen(vm,
+            VaultScreen(
                 onEdit = { date -> nav.navigate(Routes.postcard(date, FlowMode.A)) },
                 onHome = { nav.goTop(Routes.HOME) })
         }
         composable(Routes.STATES) {
-            StatesScreen(vm,
+            StatesScreen(
                 onBack = { nav.popBackStack() },
                 onMissingExample = { nav.navigate(Routes.replay(LocalDate.parse("2025-09-12"), FlowMode.B)) },
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
                 onHome = { nav.goTop(Routes.HOME) })
         }
         composable(Routes.DIAGNOSTICS) {
-            DiagnosticsScreen(vm, onBack = { nav.popBackStack() })
+            DiagnosticsScreen(onBack = { nav.popBackStack() })
         }
-    }
-}
-
-/**
- * 웹앱 화면 틀: eyebrow · 이전 · 제목(h1, 진입 시 접근성 포커스) · 본문.
- */
-@Composable
-fun ScreenFrame(
-    title: String,
-    eyebrow: String = "REPLAY / HEALTH",
-    onBack: (() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    val c = LocalReplayColors.current
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(title) { runCatching { focus.requestFocus() } }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 24.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(eyebrow, style = ReplayType.eyebrow, color = c.muted)
-            if (onBack != null) TextLink("이전", onBack)
-        }
-        Text(
-            title,
-            style = ReplayType.h1,
-            color = c.ink,
-            modifier = Modifier.semantics { heading() }.focusRequester(focus).focusable(),
-        )
-        content()
     }
 }

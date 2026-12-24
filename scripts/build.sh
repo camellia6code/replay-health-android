@@ -7,7 +7,7 @@ export JAVA_HOME="${JAVA_HOME:-/Applications/Android Studio.app/Contents/jbr/Con
 ADB="$HOME/Library/Android/sdk/platform-tools/adb"
 {
   echo "=== $(date) ==="
-  ./gradlew --no-configuration-cache :app:assembleDebug :app:testDebugUnitTest
+  ./gradlew --no-configuration-cache :app:assembleDebug testDebugUnitTest
   STATUS=$?
   echo "=== gradle exit: $STATUS ==="
   if [ $STATUS -eq 0 ] && [ -x "$ADB" ]; then

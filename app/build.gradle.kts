@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.hilt)
+    id("com.google.devtools.ksp")
 }
 
 android {
@@ -35,6 +37,22 @@ android {
 }
 
 dependencies {
+    implementation(project(":core:model"))
+    implementation(project(":core:domain"))
+    implementation(project(":core:data"))
+    implementation(project(":core:designsystem"))
+    implementation(project(":feature:home"))
+    implementation(project(":feature:explore"))
+    implementation(project(":feature:day"))
+    implementation(project(":feature:memory"))
+    implementation(project(":feature:postcard"))
+    implementation(project(":feature:vault"))
+    implementation(project(":feature:onboarding"))
+
+    implementation(libs.hilt.android)
+    ksp(libs.hilt.compiler)
+    implementation(libs.androidx.hilt.navigation.compose)
+
     // Samsung Health Data SDK 1.1.0 (copy the .aar into app/libs — see README)
     implementation(files("libs/samsung-health-data-api-1.1.0.aar"))
     implementation(libs.gson)

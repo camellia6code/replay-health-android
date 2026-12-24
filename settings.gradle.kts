@@ -24,3 +24,14 @@ dependencyResolutionManagement {
 
 rootProject.name = "ReplayHealth"
 include(":app")
+include(":core:model")
+include(":core:domain")
+include(":core:data")
+include(":core:designsystem")
+include(":feature:home")
+include(":feature:explore")
+include(":feature:day")
+include(":feature:memory")
+include(":feature:postcard")
+include(":feature:vault")
+include(":feature:onboarding")

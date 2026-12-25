@@ -46,6 +46,7 @@ class CachedHealthRepository(
     override fun today(): LocalDate = origin.today()
 
     override suspend fun getDay(date: LocalDate): Day? {
+        val start = System.nanoTime()
         val key = date.toString()
         val cacheable = CachePolicy.cacheable(date, today())
         if (cacheable) {
@@ -53,12 +54,13 @@ class CachedHealthRepository(
             if (hit != null && CachePolicy.fresh(hit.fetchedAt, now())) {
                 val hours = hit.hours?.let(CachePolicy::decodeHours)
                 if (hit.hours == null || hours != null) {
-                    log("캐시 사용: 하루 $key (${if (hours == null) "기록 없음" else "24시간"})")
+                    log("캐시 사용: 하루 $key (${if (hours == null) "기록 없음" else "24시간"}) ${ms(start)}ms")
                     return hours?.let { Day(date, it, hit.distanceKm, source) }
                 }
             }
         }
         val day = origin.getDay(date)
+        log("Samsung Health 조회: 하루 $key ${ms(start)}ms${if (cacheable) "" else " (오늘·어제라 캐시 안 함)"}")
         if (cacheable) {
             runCatching { dao.putDay(DayCacheEntity(key, day?.hours?.let(CachePolicy::encodeHours), day?.distanceKm, now())) }
                 .onFailure { log("캐시 저장 실패: 하루 $key ${it.message}") }
@@ -67,6 +69,7 @@ class CachedHealthRepository(
     }
 
     override suspend fun getMonth(month: YearMonth): List<DayTotal> {
+        val start = System.nanoTime()
         val key = month.toString()
         val from = month.atDay(1).toString()
         val to = month.plusMonths(1).atDay(1).toString()
@@ -76,12 +79,13 @@ class CachedHealthRepository(
             if (marker != null && CachePolicy.fresh(marker.fetchedAt, now())) {
                 val rows = runCatching { dao.dailyRange(from, to) }.getOrNull()
                 if (rows != null) {
-                    log("캐시 사용: 한 달 $key (${rows.size}일)")
+                    log("캐시 사용: 한 달 $key (${rows.size}일) ${ms(start)}ms")
                     return rows.map { DayTotal(LocalDate.parse(it.date), it.steps) }
                 }
             }
         }
         val totals = origin.getMonth(month)
+        log("Samsung Health 조회: 한 달 $key ${ms(start)}ms${if (cacheable) "" else " (이번 달이라 캐시 안 함)"}")
         if (cacheable) {
             val t = now()
             runCatching { dao.replaceMonth(key, from, to, totals.map { DailyStepsEntity(it.date.toString(), it.steps, t) }, t) }
@@ -90,6 +94,8 @@ class CachedHealthRepository(
         return totals
     }
 }
+
+private fun ms(startNanos: Long): Long = (System.nanoTime() - startNanos) / 1_000_000
 
 /** 개발자 옵션의 캐시 확인·비우기. */
 interface CacheMaintenance {

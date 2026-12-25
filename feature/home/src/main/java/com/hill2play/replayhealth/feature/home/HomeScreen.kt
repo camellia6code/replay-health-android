@@ -1,5 +1,6 @@
 package com.hill2play.replayhealth.feature.home
 
+import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -75,6 +76,8 @@ fun HomeScreen(onReplay: (LocalDate) -> Unit, onExplore: (YearMonth?) -> Unit, o
         onPauseOrDispose {}
     }
     val state by vm.state.collectAsStateWithLifecycle()
+    // 추천 카드까지 나오면 "다 그려짐"을 알린다. 시스템이 앱 시작부터 쓸 수 있게 될 때까지의 시간을 기록한다(성능 측정).
+    ReportDrawnWhen { state.recommendation !is Load.Loading }
     val c = LocalReplayColors.current
     ScreenFrame("오늘, 꺼내볼 기억", eyebrow = "A MOMENT FROM YOUR PAST") {
         Text("1년 전 오늘의 나를 만나보세요.", style = ReplayType.body, color = c.muted)

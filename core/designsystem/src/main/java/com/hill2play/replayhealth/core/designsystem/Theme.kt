@@ -37,6 +37,8 @@ data class ReplayColors(
     val onPrimary: Color,
     val danger: Color,
     val isDark: Boolean,
+    /** 연한 바탕(soft) 위에서 "선택됨"으로 떠 보이는 면. 밝은 모드는 화면 배경색, 어두운 모드는 soft보다 한 단계 밝은 색. */
+    val raised: Color = bg,
     val paper: Color = Color(0xFFF0EBD9),
     val paperInk: Color = Color(0xFF193B37),
     val paperMuted: Color = Color(0xFF62746C),
@@ -55,12 +57,12 @@ data class ReplayColors(
         val ADark = ReplayColors(
             bg = Color(0xFF121A18), ink = Color(0xFFE3ECE7), primary = Color(0xFF9FCBBF),
             soft = Color(0xFF1F2B28), muted = Color(0xFFA3B6AE), bar = Color(0xFF476459),
-            onPrimary = Color(0xFF0E2421), danger = Color(0xFFF2B8B5), isDark = true,
+            onPrimary = Color(0xFF0E2421), danger = Color(0xFFF2B8B5), isDark = true, raised = Color(0xFF2C3B37),
         )
         val BDark = ReplayColors(
             bg = Color(0xFF10171C), ink = Color(0xFFE1EAF0), primary = Color(0xFFA3C4D8),
             soft = Color(0xFF1D272E), muted = Color(0xFFA0B4C1), bar = Color(0xFF46606F),
-            onPrimary = Color(0xFF0D2130), danger = Color(0xFFF2B8B5), isDark = true,
+            onPrimary = Color(0xFF0D2130), danger = Color(0xFFF2B8B5), isDark = true, raised = Color(0xFF2A3842),
         )
 
         fun of(mode: FlowMode, dark: Boolean = false) = when {

@@ -125,7 +125,7 @@ fun ExploreScreen(onChange: (YearMonth, LocalDate?) -> Unit, onDetail: (LocalDat
                 val on = asCalendar == cal
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (on) c.bg else c.soft).clickable { asCalendar = cal },
+                        .background(if (on) c.raised else c.soft).clickable { asCalendar = cal },
                     contentAlignment = Alignment.Center,
                 ) { Text(label, style = ReplayType.label.copy(fontWeight = null), color = if (on) c.ink else c.muted) }
             }

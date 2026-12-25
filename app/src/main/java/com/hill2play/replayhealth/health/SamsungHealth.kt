@@ -38,17 +38,23 @@ class SamsungHealthConnection(context: Context) {
         Permission.of(DataTypes.ACTIVITY_SUMMARY, AccessType.READ),
     )
 
-    val store: HealthDataStore by lazy { HealthDataService.getStore(appContext) }
+    val store: HealthDataStore by lazy {
+        HealthDataService.getStore(appContext).also { SdkLog.i("HealthDataService.getStore() → ${it.javaClass.name}") }
+    }
 
     suspend fun check(): ConnectionState = try {
-        val granted = store.getGrantedPermissions(permissions)
+        val granted = SdkLog.call("HealthDataStore.getGrantedPermissions(STEPS, ACTIVITY_SUMMARY)", { "허용 ${it.size}/${permissions.size}" }) {
+            store.getGrantedPermissions(permissions)
+        }
         if (granted.containsAll(permissions)) ConnectionState.Connected else ConnectionState.NeedPermission
     } catch (e: Throwable) {
         map(e)
     }
 
     suspend fun request(activity: Activity): ConnectionState = try {
-        val granted = store.requestPermissions(permissions, activity)
+        val granted = SdkLog.call("HealthDataStore.requestPermissions(STEPS, ACTIVITY_SUMMARY)", { "허용 ${it.size}/${permissions.size}" }) {
+            store.requestPermissions(permissions, activity)
+        }
         if (granted.containsAll(permissions)) ConnectionState.Connected else ConnectionState.NeedPermission
     } catch (e: Throwable) {
         map(e)
@@ -131,7 +137,10 @@ class SamsungHealthRepository(
             .setOrdering(Ordering.ASC)
             .build()
         val result = linkedMapOf<Int, Int>()
-        store.aggregateData(request).dataList.forEach { data ->
+        val list = SdkLog.call("aggregateData(StepsType.TOTAL, HOURLY, $date)", { "버킷 ${it.size}개" }) {
+            store.aggregateData(request).dataList
+        }
+        list.forEach { data ->
             val value = (data.value as Long?) ?: return@forEach
             result[data.startTime.atZone(ZoneId.systemDefault()).hour] = value.toInt()
         }
@@ -143,7 +152,10 @@ class SamsungHealthRepository(
             .setLocalTimeFilterWithGroup(LocalTimeFilter.of(from, to), LocalTimeGroup.of(LocalTimeGroupUnit.DAILY, 1))
             .setOrdering(Ordering.ASC)
             .build()
-        return store.aggregateData(request).dataList.mapNotNull { data ->
+        val list = SdkLog.call("aggregateData(StepsType.TOTAL, DAILY, $from ~ $to)", { "일 ${it.size}개" }) {
+            store.aggregateData(request).dataList
+        }
+        return list.mapNotNull { data ->
             val value = (data.value as Long?) ?: return@mapNotNull null
             DayTotal(data.startTime.atZone(ZoneId.systemDefault()).toLocalDate(), value.toInt())
         }
@@ -157,7 +169,9 @@ class SamsungHealthRepository(
                 LocalTimeGroup.of(LocalTimeGroupUnit.DAILY, 1),
             )
             .build()
-        return store.aggregateData(request).dataList.firstOrNull()?.value as Float?
+        return SdkLog.call("aggregateData(ActivitySummaryType.TOTAL_DISTANCE, DAILY, $date)", { if (it == null) "값 없음" else "값 있음" }) {
+            store.aggregateData(request).dataList.firstOrNull()?.value as Float?
+        }
     }
 
     private suspend fun dailyDistanceKm(date: LocalDate): Double? = try {

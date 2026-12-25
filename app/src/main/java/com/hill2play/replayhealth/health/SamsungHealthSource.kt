@@ -74,6 +74,9 @@ class SamsungHealthSource @Inject constructor(
         if (connected && samsung == null) samsung = SamsungHealthRepository(connector.store)
         val next = if (connected && _sourcePref.value == SourcePref.AUTO) samsung!! else sample
         // 같은 저장소면 그대로 둬서 화면이 다시 읽지 않게 한다 (onResume마다 refresh 하므로)
-        if (_repository.value !== next) _repository.value = next
+        if (_repository.value !== next) {
+            _repository.value = next
+            SdkLog.i("데이터 출처 → ${next.source} (연결=${_connection.value::class.simpleName}, 설정=${_sourcePref.value})")
+        }
     }
 }

@@ -169,10 +169,11 @@ fun ReplayApp(health: HealthSource, settings: AppSettings, dark: Boolean) {
                     }
                     Box(Modifier.weight(1f)) {
                         ReplayNavHost(nav, start)
+                        // 알림은 본문 영역 맨 아래에 띄운다. 하단 탭과 겹치지 않게(겹치면 탭을 누를 수 있는 높이가 줄어든다).
+                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                     }
                     if (!onboarding) BottomNav(route) { nav.goTop(it) }
                 }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp))
             }
         }
     }

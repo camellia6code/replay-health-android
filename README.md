@@ -49,7 +49,8 @@ feature:day              날짜 상세 (B02), 리플레이 (A02·B03)
 feature:memory           기억 남기기 (A03)
 feature:postcard         엽서 (A04·B04)
 feature:vault            보관함
-feature:onboarding       연결과 기록 안내, SDK 진단
+feature:onboarding       연결과 기록 안내, SDK 진단, 데이터 보유 현황
+feature:settings         설정, 개발자 옵션 (정보 > 버전 7번 탭)
 ```
 
 - 의존성 주입은 **Hilt**(KSP)입니다. 화면마다 `@HiltViewModel`이 있고, 경로 인자는 `SavedStateHandle`로 받습니다.

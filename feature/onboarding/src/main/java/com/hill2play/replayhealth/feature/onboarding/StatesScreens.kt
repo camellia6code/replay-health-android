@@ -49,7 +49,6 @@ import javax.inject.Inject
 @HiltViewModel
 class StatesViewModel @Inject constructor(
     private val health: HealthSource,
-    private val vaultRepo: VaultRepository,
 ) : ViewModel() {
     val connectionState = health.connection
     val sourcePref = health.sourcePref
@@ -59,7 +58,6 @@ class StatesViewModel @Inject constructor(
     fun resolve(activity: Activity): Boolean = health.resolve(activity)
     fun refreshConnection() = health.refresh()
     fun setSourcePref(pref: SourcePref) = health.setSourcePref(pref)
-    fun clearLocalData() = vaultRepo.clear()
 }
 
 /** SDK 진단 (P0 스파이크 S1~S4, 개발용). */
@@ -74,14 +72,12 @@ class DiagnosticsViewModel @Inject constructor(private val health: HealthSource)
 // ---------------------------------------------------------------- 연결과 기록 안내 (/states)
 
 @Composable
-fun StatesScreen(onBack: () -> Unit, onMissingExample: () -> Unit, onDiagnostics: () -> Unit, onHome: () -> Unit) {
+fun StatesScreen(onBack: () -> Unit, onMissingExample: () -> Unit, onHome: () -> Unit) {
     val vm: StatesViewModel = hiltViewModel()
     val state by vm.connectionState.collectAsStateWithLifecycle()
     val pref by vm.sourcePref.collectAsStateWithLifecycle()
     val repo by vm.repository.collectAsStateWithLifecycle()
     val activity = LocalContext.current as? Activity
-    val notify = LocalNotify.current
-    var confirmClear by remember { mutableStateOf(false) }
 
     ScreenFrame("연결과 기록 안내", onBack = onBack) {
         when (val s = state) {
@@ -104,7 +100,6 @@ fun StatesScreen(onBack: () -> Unit, onMissingExample: () -> Unit, onDiagnostics
                 ReplayButton("다시 확인", { vm.refreshConnection() }, secondary = true)
             }
         }
-        if (state == ConnectionState.Connected) ReplayButton("SDK 진단 (개발용)", onDiagnostics, secondary = true)
         if (repo.source == Source.SAMPLE) {
             MessageCard("지금은 샘플 기록을 사용해요", source = "웹앱과 같은 샘플 4일") {
                 BodyText("Samsung Health에 연결하면 내 실제 걸음 기록으로 바뀌어요.")
@@ -118,17 +113,7 @@ fun StatesScreen(onBack: () -> Unit, onMissingExample: () -> Unit, onDiagnostics
             BodyText("기록값만으로 만든 기본 문장을 보여 드립니다. 현재는 AI 호출 없이 기본 문장을 사용해요.")
         }
         ReplayButton("샘플 기억 살펴보기", onHome)
-        TextLink("이 기기의 메모·엽서 모두 삭제", { confirmClear = true }, danger = true)
         Small("Replay Health는 웰니스 목적의 앱이며 의료 진단이나 치료에 쓰지 않습니다.")
-    }
-    if (confirmClear) {
-        AlertDialog(
-            onDismissRequest = { confirmClear = false },
-            title = { Text("로컬 기록 삭제") },
-            text = { Text("메모 초안과 저장한 엽서를 모두 지웁니다. 되돌릴 수 없어요.") },
-            confirmButton = { TextButton({ vm.clearLocalData(); notify("이 기기의 메모·엽서를 지웠어요."); confirmClear = false }) { Text("삭제") } },
-            dismissButton = { TextButton({ confirmClear = false }) { Text("취소") } },
-        )
     }
 }
 
@@ -143,8 +128,6 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var input by rememberSaveable { mutableStateOf(LocalDate.now().minusDays(1).toString()) }
     var report by rememberSaveable { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    val activity = context as? Activity
 
     ScreenFrame("SDK 진단", onBack = onBack) {
         Small("P0 스파이크용. S1(누락 vs 0보), S2(3년치 조회 시간), S3(거리 단위), S4(앱 화면과 합계 비교)를 확인합니다.")
@@ -168,7 +151,27 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
             }
         }, enabled = !running)
 
-        Small("데이터 보유 현황: SDK가 제공하는 25종 중 내 Samsung Health에 있는 종류를 확인합니다. 권한을 준 종류만 조회할 수 있어요.", Modifier.padding(top = 16.dp))
+        Report(report)
+    }
+}
+
+// ---------------------------------------------------------------- 데이터 보유 현황 (개발자 옵션)
+
+@Composable
+fun InventoryScreen(onBack: () -> Unit) {
+    val vm: DiagnosticsViewModel = hiltViewModel()
+    val state by vm.connectionState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var report by rememberSaveable { mutableStateOf("") }
+    var running by remember { mutableStateOf(false) }
+    val activity = LocalContext.current as? Activity
+
+    ScreenFrame("데이터 보유 현황", onBack = onBack) {
+        Small("SDK가 제공하는 25종 중 내 Samsung Health에 있는 종류를 확인합니다. 권한을 준 종류만 조회할 수 있어요.")
+        if (state != ConnectionState.Connected) {
+            MessageCard("Samsung Health 연결이 필요해요", source = null) { BodyText("연결과 기록 안내 화면에서 먼저 연결해 주세요.") }
+            return@ScreenFrame
+        }
         ReplayButton("① 전체 읽기 권한 요청 (25종)", {
             val act = activity ?: return@ReplayButton
             running = true
@@ -185,19 +188,24 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 running = false
             }
         }, enabled = !running)
-        if (report.isNotEmpty()) {
-            Text(
-                report,
-                fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp, color = c.ink,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.soft).padding(12.dp),
-            )
-            ReplayButton("결과 공유", {
-                context.startActivity(
-                    Intent.createChooser(
-                        Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), "진단 결과",
-                    ),
-                )
-            }, secondary = true)
-        }
+        Report(report)
     }
+}
+
+/** 진단 결과 표시 + 공유. */
+@Composable
+private fun Report(report: String) {
+    if (report.isEmpty()) return
+    val c = LocalReplayColors.current
+    val context = LocalContext.current
+    Text(
+        report,
+        fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp, color = c.ink,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.soft).padding(12.dp),
+    )
+    ReplayButton("결과 공유", {
+        context.startActivity(
+            Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), "진단 결과"),
+        )
+    }, secondary = true)
 }

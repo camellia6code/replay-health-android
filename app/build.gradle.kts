@@ -49,6 +49,7 @@ dependencies {
     implementation(project(":feature:postcard"))
     implementation(project(":feature:vault"))
     implementation(project(":feature:onboarding"))
+    implementation(project(":feature:settings"))
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)

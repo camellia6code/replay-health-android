@@ -1,7 +1,9 @@
 package com.hill2play.replayhealth.di
 
 import android.content.Context
+import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.HealthSource
+import com.hill2play.replayhealth.core.data.SharedPreferencesAppSettings
 import com.hill2play.replayhealth.core.data.SharedPreferencesVaultRepository
 import com.hill2play.replayhealth.core.data.VaultRepository
 import com.hill2play.replayhealth.health.SamsungHealthSource
@@ -25,5 +27,10 @@ abstract class AppModule {
         @Singleton
         fun provideVaultRepository(@ApplicationContext context: Context): VaultRepository =
             SharedPreferencesVaultRepository(context)
+
+        @Provides
+        @Singleton
+        fun provideAppSettings(@ApplicationContext context: Context): AppSettings =
+            SharedPreferencesAppSettings(context)
     }
 }

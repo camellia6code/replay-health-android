@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -25,6 +27,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -36,6 +41,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.hill2play.replayhealth.BuildConfig
+import com.hill2play.replayhealth.R
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.designsystem.LocalNotify
 import com.hill2play.replayhealth.core.designsystem.LocalReplayColors
@@ -50,8 +57,11 @@ import com.hill2play.replayhealth.feature.explore.ExploreScreen
 import com.hill2play.replayhealth.feature.home.HomeScreen
 import com.hill2play.replayhealth.feature.memory.MemoryScreen
 import com.hill2play.replayhealth.feature.onboarding.DiagnosticsScreen
+import com.hill2play.replayhealth.feature.onboarding.InventoryScreen
 import com.hill2play.replayhealth.feature.onboarding.StatesScreen
 import com.hill2play.replayhealth.feature.postcard.PostcardScreen
+import com.hill2play.replayhealth.feature.settings.DeveloperOptionsScreen
+import com.hill2play.replayhealth.feature.settings.SettingsScreen
 import com.hill2play.replayhealth.feature.vault.VaultScreen
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -67,7 +77,10 @@ object Routes {
     const val POSTCARD = "days/{date}/postcard?mode={mode}&skip={skip}"
     const val VAULT = "postcards"
     const val STATES = "states"
-    const val DIAGNOSTICS = "states/diagnostics"
+    const val SETTINGS = "settings"
+    const val DEVELOPER = "settings/developer"
+    const val DIAGNOSTICS = "settings/developer/diagnostics"
+    const val INVENTORY = "settings/developer/inventory"
 
     fun explore(month: YearMonth? = null, date: LocalDate? = null) =
         "explore?month=${month ?: ""}&date=${date ?: ""}"
@@ -110,13 +123,22 @@ fun ReplayApp(health: HealthSource) {
                             color = c.ink,
                             modifier = Modifier.clickable { nav.goTop(Routes.HOME) },
                         )
-                        Text(
-                            if (repo.source == Source.SAMPLE) "샘플 기록" else "Samsung Health",
-                            style = ReplayType.small.copy(fontSize = 11.sp),
-                            color = c.muted,
-                            modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(c.soft)
-                                .clickable { nav.navigate(Routes.STATES) }.padding(horizontal = 10.dp, vertical = 4.dp),
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            // 데이터 출처 상태. 누르면 연결과 기록 안내
+                            val mine = repo.source != Source.SAMPLE
+                            Text(
+                                if (mine) "● 내 기록" else "○ 샘플 기록",
+                                style = ReplayType.small.copy(fontSize = 11.sp),
+                                color = if (mine) c.primary else c.muted,
+                                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(c.soft)
+                                    .clickable(onClickLabel = "연결과 기록 안내 열기") { nav.navigate(Routes.STATES) { launchSingleTop = true } }
+                                    .padding(horizontal = 10.dp, vertical = 4.dp)
+                                    .semantics { contentDescription = if (mine) "데이터 출처: 내 Samsung Health 기록" else "데이터 출처: 샘플 기록" },
+                            )
+                            IconButton(onClick = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } }) {
+                                Icon(painterResource(R.drawable.ic_settings), contentDescription = "설정", tint = c.muted)
+                            }
+                        }
                     }
                     Box(Modifier.weight(1f)) {
                         ReplayNavHost(nav)
@@ -231,11 +253,27 @@ private fun ReplayNavHost(nav: NavHostController) {
             StatesScreen(
                 onBack = { nav.popBackStack() },
                 onMissingExample = { nav.navigate(Routes.replay(LocalDate.parse("2025-09-12"), FlowMode.B)) },
-                onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
                 onHome = { nav.goTop(Routes.HOME) })
+        }
+        composable(Routes.SETTINGS) {
+            SettingsScreen(
+                versionName = BuildConfig.VERSION_NAME,
+                onBack = { nav.popBackStack() },
+                onConnection = { nav.navigate(Routes.STATES) },
+                onVault = { nav.goTop(Routes.VAULT) },
+                onDeveloper = { nav.navigate(Routes.DEVELOPER) })
+        }
+        composable(Routes.DEVELOPER) {
+            DeveloperOptionsScreen(
+                onBack = { nav.popBackStack() },
+                onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
+                onInventory = { nav.navigate(Routes.INVENTORY) })
         }
         composable(Routes.DIAGNOSTICS) {
             DiagnosticsScreen(onBack = { nav.popBackStack() })
+        }
+        composable(Routes.INVENTORY) {
+            InventoryScreen(onBack = { nav.popBackStack() })
         }
     }
 }

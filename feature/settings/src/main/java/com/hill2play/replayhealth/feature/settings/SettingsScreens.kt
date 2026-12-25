@@ -1,0 +1,174 @@
+package com.hill2play.replayhealth.feature.settings
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.hill2play.replayhealth.core.data.AppSettings
+import com.hill2play.replayhealth.core.data.HealthSource
+import com.hill2play.replayhealth.core.data.VaultRepository
+import com.hill2play.replayhealth.core.designsystem.LocalNotify
+import com.hill2play.replayhealth.core.designsystem.LocalReplayColors
+import com.hill2play.replayhealth.core.designsystem.ReplayType
+import com.hill2play.replayhealth.core.designsystem.ScreenFrame
+import com.hill2play.replayhealth.core.designsystem.Small
+import com.hill2play.replayhealth.core.model.ConnectionState
+import com.hill2play.replayhealth.core.model.Source
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+
+@HiltViewModel
+class SettingsViewModel @Inject constructor(
+    health: HealthSource,
+    private val vaultRepo: VaultRepository,
+    private val settings: AppSettings,
+) : ViewModel() {
+    val connection = health.connection
+    val repository = health.repository
+    val vault = vaultRepo.vault
+    val developerMode = settings.developerMode
+
+    fun enableDeveloperMode() = settings.setDeveloperMode(true)
+    fun disableDeveloperMode() = settings.setDeveloperMode(false)
+    fun clearLocalData() = vaultRepo.clear()
+}
+
+/** 버전을 몇 번 눌러야 개발자 옵션이 켜지는지 (안드로이드 설정과 같은 7번). */
+private const val TAPS_TO_DEVELOPER = 7
+
+/**
+ * 설정. 상단 ⚙에서 들어온다.
+ * 정보 > 버전을 7번 누르면 맨 아래에 개발자 옵션이 생긴다.
+ */
+@Composable
+fun SettingsScreen(
+    versionName: String,
+    onBack: () -> Unit,
+    onConnection: () -> Unit,
+    onVault: () -> Unit,
+    onDeveloper: () -> Unit,
+) {
+    val vm: SettingsViewModel = hiltViewModel()
+    val connection by vm.connection.collectAsStateWithLifecycle()
+    val repo by vm.repository.collectAsStateWithLifecycle()
+    val vault by vm.vault.collectAsStateWithLifecycle()
+    val developer by vm.developerMode.collectAsStateWithLifecycle()
+    val notify = LocalNotify.current
+    var taps by remember { mutableIntStateOf(0) }
+    var confirmClear by remember { mutableStateOf(false) }
+
+    ScreenFrame("설정", eyebrow = "SETTINGS", onBack = onBack) {
+        Section("데이터")
+        SettingsRow("연결과 기록 안내", connectionSummary(connection, repo.source), onConnection)
+
+        Section("기록 관리")
+        SettingsRow("엽서 보관함", "이 기기에 ${vault.cards.size}장", onVault)
+        SettingsRow("이 기기의 메모·엽서 모두 삭제", "되돌릴 수 없어요", { confirmClear = true }, danger = true)
+
+        Section("정보")
+        SettingsRow("버전", versionName, {
+            if (developer) {
+                notify("이미 개발자 옵션이 켜져 있어요.")
+                return@SettingsRow
+            }
+            taps += 1
+            val left = TAPS_TO_DEVELOPER - taps
+            when {
+                left <= 0 -> { vm.enableDeveloperMode(); taps = 0; notify("개발자 옵션이 켜졌어요.") }
+                taps >= 3 -> notify("개발자 옵션까지 ${left}번 남았어요.")
+            }
+        })
+        Small("Replay Health는 웰니스 목적의 앱이며 의료 진단이나 치료에 쓰지 않습니다.", Modifier.padding(horizontal = 4.dp))
+
+        if (developer) {
+            Section("개발자")
+            SettingsRow("개발자 옵션", "SDK 진단, 데이터 보유 현황", onDeveloper)
+        }
+    }
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("로컬 기록 삭제") },
+            text = { Text("메모 초안과 저장한 엽서를 모두 지웁니다. 되돌릴 수 없어요.") },
+            confirmButton = { TextButton({ vm.clearLocalData(); notify("이 기기의 메모·엽서를 지웠어요."); confirmClear = false }) { Text("삭제") } },
+            dismissButton = { TextButton({ confirmClear = false }) { Text("취소") } },
+        )
+    }
+}
+
+/** 개발자 옵션. 일반 사용자에게는 보이지 않는다. */
+@Composable
+fun DeveloperOptionsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onInventory: () -> Unit) {
+    val vm: SettingsViewModel = hiltViewModel()
+    val connection by vm.connection.collectAsStateWithLifecycle()
+    val notify = LocalNotify.current
+    val connected = connection == ConnectionState.Connected
+    val needs = if (connected) null else "Samsung Health 연결이 필요해요"
+
+    ScreenFrame("개발자 옵션", eyebrow = "DEVELOPER", onBack = onBack) {
+        Section("Samsung Health Data SDK")
+        SettingsRow("SDK 진단", needs ?: "하루 단위 조회: 시간별 버킷, 일별 합계, 거리 원본값, 3년치 조회 시간", onDiagnostics)
+        SettingsRow("데이터 보유 현황", needs ?: "SDK가 제공하는 25종 중 내 기록에 있는 종류", onInventory)
+        Small("SDK 호출 기록은 PC에서 adb logcat -s RH-SDK 로 볼 수 있어요 (디버그 빌드).", Modifier.padding(horizontal = 4.dp))
+
+        Section("")
+        SettingsRow("개발자 옵션 끄기", "설정 > 버전을 7번 누르면 다시 켤 수 있어요", {
+            vm.disableDeveloperMode()
+            notify("개발자 옵션을 껐어요.")
+            onBack()
+        }, danger = true)
+    }
+}
+
+@Composable
+private fun Section(title: String) {
+    if (title.isEmpty()) return
+    Text(title, style = ReplayType.eyebrow, color = LocalReplayColors.current.muted, modifier = Modifier.padding(top = 12.dp, start = 4.dp))
+}
+
+@Composable
+private fun SettingsRow(title: String, summary: String?, onClick: () -> Unit, danger: Boolean = false) {
+    val c = LocalReplayColors.current
+    Column(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(14.dp)).background(c.soft)
+            .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text(title, style = ReplayType.body, color = if (danger) DANGER else c.ink)
+        if (!summary.isNullOrEmpty()) Text(summary, style = ReplayType.small, color = c.muted)
+    }
+}
+
+private val DANGER = androidx.compose.ui.graphics.Color(0xFFB3261E)
+
+private fun connectionSummary(state: ConnectionState, source: Source): String {
+    val s = when (state) {
+        ConnectionState.Checking -> "Samsung Health · 확인 중"
+        ConnectionState.Connected -> "Samsung Health · 연결됨"
+        ConnectionState.NeedPermission -> "Samsung Health · 읽기 권한 필요"
+        is ConnectionState.PlatformIssue -> "Samsung Health · 사용할 수 없음"
+        is ConnectionState.Failed -> "Samsung Health · 확인 실패"
+    }
+    return if (source == Source.SAMPLE) "$s · 샘플 기록 보는 중" else s
+}

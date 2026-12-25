@@ -44,7 +44,7 @@ object TestAppModule {
     }
     @Provides @Singleton fun overview(): HealthOverviewSource = object : HealthOverviewSource {
         override suspend fun granted(): Set<HealthMetric>? = null
-        override suspend fun request(activity: Activity): Set<HealthMetric>? = null
+        override suspend fun request(activity: Activity, metrics: Set<HealthMetric>): Set<HealthMetric>? = null
         override suspend fun overview(metric: HealthMetric) = OverviewResult.NoData
     }
     @Provides @Singleton fun cache(): CacheMaintenance = object : CacheMaintenance {
@@ -87,4 +87,6 @@ class FakeAppSettings : AppSettings {
     override fun setOnboardingDone() { onboardingDone.value = true }
     override val developerMode = MutableStateFlow(false)
     override fun setDeveloperMode(on: Boolean) { developerMode.value = on }
+    override val dashboardMetrics = MutableStateFlow(HealthMetric.DEFAULT)
+    override fun setDashboardMetrics(list: List<HealthMetric>) { dashboardMetrics.value = list }
 }

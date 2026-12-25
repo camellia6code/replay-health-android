@@ -7,6 +7,7 @@ import com.hill2play.replayhealth.core.data.OverviewMath
 import com.hill2play.replayhealth.core.data.OverviewResult
 import com.samsung.android.sdk.health.data.HealthDataStore
 import com.samsung.android.sdk.health.data.data.AggregateOperation
+import com.samsung.android.sdk.health.data.data.HealthDataPoint
 import com.samsung.android.sdk.health.data.error.HealthDataException
 import com.samsung.android.sdk.health.data.permission.AccessType
 import com.samsung.android.sdk.health.data.permission.Permission
@@ -20,6 +21,7 @@ import com.samsung.android.sdk.health.data.request.LocalTimeFilter
 import com.samsung.android.sdk.health.data.request.LocalTimeGroup
 import com.samsung.android.sdk.health.data.request.LocalTimeGroupUnit
 import com.samsung.android.sdk.health.data.request.Ordering
+import com.samsung.android.sdk.health.data.request.ReadDataRequest
 import java.time.Duration
 import java.time.LocalDate
 import java.time.ZoneId
@@ -28,8 +30,9 @@ import javax.inject.Singleton
 import kotlin.math.roundToInt
 
 /**
- * "내 건강 데이터" 화면의 데이터. 5종 모두 일별 집계로만 읽는다(원본 기록은 읽지 않는다).
- * 결과는 화면에만 쓰고 저장하지 않는다.
+ * "내 건강 데이터" 화면의 데이터. 결과는 화면에만 쓰고 저장하지 않는다.
+ * - 일별 집계가 있는 종류(걸음·활동·운동·심박·오른 층수·수면): 일별 합계로 읽는다.
+ * - 나머지: 원본 기록의 날짜만 센다. 측정값(혈압, 혈당 등)은 보여 주지 않는다.
  */
 @Singleton
 class SamsungHealthOverview @Inject constructor(private val source: SamsungHealthSource) : HealthOverviewSource {
@@ -37,19 +40,22 @@ class SamsungHealthOverview @Inject constructor(private val source: SamsungHealt
 
     override suspend fun granted(): Set<HealthMetric>? {
         val store = source.connectedStore() ?: return null
-        val granted = SdkLog.call("내 건강 데이터: getGrantedPermissions(5종)", { s: Set<*> -> "허용 ${s.size}" }) {
+        val granted = SdkLog.call("내 건강 데이터: getGrantedPermissions(${PERMISSIONS.size}종)", { s: Set<*> -> "허용 ${s.size}" }) {
             store.getGrantedPermissions(PERMISSIONS.values.toSet())
         }
         return PERMISSIONS.filterValues { it in granted }.keys
     }
 
-    override suspend fun request(activity: Activity): Set<HealthMetric>? {
+    override suspend fun request(activity: Activity, metrics: Set<HealthMetric>): Set<HealthMetric>? {
         val store = source.connectedStore() ?: return null
-        val granted = SdkLog.call("내 건강 데이터: requestPermissions(5종)", { s: Set<*> -> "허용 ${s.size}" }) {
-            store.requestPermissions(PERMISSIONS.values.toSet(), activity)
+        val wanted = metrics.mapNotNull { PERMISSIONS[it] }.toSet()
+        if (wanted.isNotEmpty()) {
+            SdkLog.call("내 건강 데이터: requestPermissions(${metrics.joinToString(",") { it.label }})", { s: Set<*> -> "허용 ${s.size}" }) {
+                store.requestPermissions(wanted, activity)
+            }
         }
         source.refresh()
-        return PERMISSIONS.filterValues { it in granted }.keys
+        return granted()
     }
 
     override suspend fun overview(metric: HealthMetric): OverviewResult {
@@ -76,9 +82,75 @@ class SamsungHealthOverview @Inject constructor(private val source: SamsungHealt
                 HealthMetric.EXERCISE -> exercise()
                 HealthMetric.HEART_RATE -> heartRate()
                 HealthMetric.FLOORS -> floors()
+                HealthMetric.SLEEP -> sleep()
+                HealthMetric.BLOOD_OXYGEN -> return counted(records(dual { DataTypes.BLOOD_OXYGEN.readDataRequestBuilder }))
+                HealthMetric.BODY_COMPOSITION -> return counted(records(dual { DataTypes.BODY_COMPOSITION.readDataRequestBuilder }))
+                HealthMetric.BLOOD_PRESSURE -> return counted(records(dual { DataTypes.BLOOD_PRESSURE.readDataRequestBuilder }))
+                HealthMetric.BLOOD_GLUCOSE -> return counted(records(dual { DataTypes.BLOOD_GLUCOSE.readDataRequestBuilder }))
+                HealthMetric.BODY_TEMPERATURE -> return counted(records(dual { DataTypes.BODY_TEMPERATURE.readDataRequestBuilder }))
+                HealthMetric.SKIN_TEMPERATURE -> return counted(records(dual { DataTypes.SKIN_TEMPERATURE.readDataRequestBuilder }))
+                HealthMetric.WATER_INTAKE -> return counted(records(dual { DataTypes.WATER_INTAKE.readDataRequestBuilder }))
+                HealthMetric.NUTRITION -> return counted(records(dual { DataTypes.NUTRITION.readDataRequestBuilder }))
+                HealthMetric.ENERGY_SCORE -> return counted(records(byLocalDate { DataTypes.ENERGY_SCORE.readDataRequestBuilder }))
             }
             return OverviewMath.overview(dates, recent)?.let { OverviewResult.Ok(it) } ?: OverviewResult.NoData
         }
+
+        private suspend fun sleep(): Pair<List<LocalDate>, List<Pair<String, String>>> {
+            val all = byDate(DataType.SleepType.TOTAL_DURATION).filter { !it.second.isZero && !it.second.isNegative }
+            val r = OverviewMath.recent(all, today)
+            val lines = noRecent(r) ?: listOf(
+                "최근 30일 기록일" to "${r.size}일",
+                "하루 평균 수면" to OverviewMath.duration(Duration.ofSeconds(r.map { it.second.seconds }.average().toLong())),
+            )
+            return all.map { it.first } to lines
+        }
+
+        // ---- 원본 기록의 날짜만 세는 종류
+
+        private inner class Records(val first: LocalDate?, val dates: List<LocalDate>, val truncated: Boolean)
+
+        private fun counted(r: Records): OverviewResult {
+            val first = r.first ?: return OverviewResult.NoData
+            val recentDates = r.dates.filter { it in today.minusDays(29)..today }
+            val lines = if (recentDates.isEmpty()) listOf("최근 30일" to "기록 없음") else listOf(
+                "최근 30일 기록일" to "${recentDates.toSet().size}일",
+                "최근 30일 기록" to "%,d건".format(recentDates.size),
+            )
+            val note = if (r.truncated) "기록이 많아 최근 %,d건으로 셌어요. 기록일은 실제보다 적을 수 있어요.".format(r.dates.size) else null
+            return OverviewMath.overview(r.dates + first, lines)?.copy(note = note)?.let { OverviewResult.Ok(it) } ?: OverviewResult.NoData
+        }
+
+        /** 첫 기록 하나(오래된 순)와 최근부터의 기록 날짜(최대 [MAX_PAGES] × [PAGE]건). */
+        private suspend fun records(build: (Ordering, Int?, String?) -> ReadDataRequest<HealthDataPoint>): Records {
+            val first = store.readData(build(Ordering.ASC, 1, null)).dataList.firstOrNull()
+                ?: return Records(null, emptyList(), false)
+            val dates = mutableListOf<LocalDate>()
+            var token: String? = null
+            var pages = 0
+            do {
+                val res = store.readData(build(Ordering.DESC, null, token))
+                res.dataList.forEach { dates += it.startTime.atZone(zone).toLocalDate() }
+                token = res.pageToken
+            } while (!token.isNullOrEmpty() && ++pages < MAX_PAGES)
+            return Records(first.startTime.atZone(zone).toLocalDate(), dates, !token.isNullOrEmpty())
+        }
+
+        private fun dual(builder: () -> ReadDataRequest.DualTimeBuilder<HealthDataPoint>): (Ordering, Int?, String?) -> ReadDataRequest<HealthDataPoint> =
+            { ordering, limit, token ->
+                val b = builder().setLocalTimeFilter(timeRange).setOrdering(ordering)
+                if (limit != null) b.setLimit(limit) else b.setPageSize(PAGE)
+                token?.let { b.setPageToken(it) }
+                b.build()
+            }
+
+        private fun byLocalDate(builder: () -> ReadDataRequest.LocalDateBuilder<HealthDataPoint>): (Ordering, Int?, String?) -> ReadDataRequest<HealthDataPoint> =
+            { ordering, limit, token ->
+                val b = builder().setLocalDateFilter(dateRange).setOrdering(ordering)
+                if (limit != null) b.setLimit(limit) else b.setPageSize(PAGE)
+                token?.let { b.setPageToken(it) }
+                b.build()
+            }
 
         private fun noRecent(r: List<*>) = if (r.isEmpty()) listOf("최근 30일" to "기록 없음") else null
 
@@ -179,12 +251,30 @@ class SamsungHealthOverview @Inject constructor(private val source: SamsungHealt
 
     private companion object {
         const val MAX_PAGES = 40
-        val PERMISSIONS: Map<HealthMetric, Permission> = mapOf(
-            HealthMetric.STEPS to Permission.of(DataTypes.STEPS, AccessType.READ),
-            HealthMetric.ACTIVITY to Permission.of(DataTypes.ACTIVITY_SUMMARY, AccessType.READ),
-            HealthMetric.EXERCISE to Permission.of(DataTypes.EXERCISE, AccessType.READ),
-            HealthMetric.HEART_RATE to Permission.of(DataTypes.HEART_RATE, AccessType.READ),
-            HealthMetric.FLOORS to Permission.of(DataTypes.FLOORS_CLIMBED, AccessType.READ),
-        )
+        const val PAGE = 500
+
+        private fun read(type: DataType) = Permission.of(type, AccessType.READ)
+
+        val PERMISSIONS: Map<HealthMetric, Permission> = HealthMetric.entries.associateWith {
+            read(
+                when (it) {
+                    HealthMetric.STEPS -> DataTypes.STEPS
+                    HealthMetric.ACTIVITY -> DataTypes.ACTIVITY_SUMMARY
+                    HealthMetric.EXERCISE -> DataTypes.EXERCISE
+                    HealthMetric.FLOORS -> DataTypes.FLOORS_CLIMBED
+                    HealthMetric.HEART_RATE -> DataTypes.HEART_RATE
+                    HealthMetric.BLOOD_OXYGEN -> DataTypes.BLOOD_OXYGEN
+                    HealthMetric.SLEEP -> DataTypes.SLEEP
+                    HealthMetric.BODY_COMPOSITION -> DataTypes.BODY_COMPOSITION
+                    HealthMetric.BLOOD_PRESSURE -> DataTypes.BLOOD_PRESSURE
+                    HealthMetric.BLOOD_GLUCOSE -> DataTypes.BLOOD_GLUCOSE
+                    HealthMetric.BODY_TEMPERATURE -> DataTypes.BODY_TEMPERATURE
+                    HealthMetric.SKIN_TEMPERATURE -> DataTypes.SKIN_TEMPERATURE
+                    HealthMetric.WATER_INTAKE -> DataTypes.WATER_INTAKE
+                    HealthMetric.NUTRITION -> DataTypes.NUTRITION
+                    HealthMetric.ENERGY_SCORE -> DataTypes.ENERGY_SCORE
+                },
+            )
+        }
     }
 }

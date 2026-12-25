@@ -138,7 +138,7 @@ fun SettingsScreen(
         Section("데이터")
         SettingsRow("데이터 출처", sourceSummary(pref, connection), { chooseSource = true })
         SettingsRow("연결과 기록 안내", connectionSummary(connection), onConnection)
-        SettingsRow("내 건강 데이터", "걸음·활동·운동·심박·오른 층수의 기록 기간과 양", onHealthData)
+        SettingsRow("내 건강 데이터", "내 기록의 종류별 기간과 양 · 보여 줄 데이터 편집", onHealthData)
 
         Section("화면")
         SettingsRow("화면 모드", themeMode.label, { chooseTheme = true })

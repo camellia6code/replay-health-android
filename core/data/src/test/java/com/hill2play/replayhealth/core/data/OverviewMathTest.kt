@@ -46,4 +46,22 @@ class OverviewMathTest {
         assertEquals("2시간", OverviewMath.duration(Duration.ofMinutes(120)))
         assertEquals("1시간 5분", OverviewMath.duration(Duration.ofMinutes(65)))
     }
+
+    @Test
+    fun metrics_encodeDecode_dropsUnknownAndFallsBackToDefault() {
+        val list = listOf(HealthMetric.SLEEP, HealthMetric.STEPS)
+        assertEquals(list, HealthMetric.decode(HealthMetric.encode(list)))
+        assertEquals(listOf(HealthMetric.STEPS), HealthMetric.decode("OLD_TYPE,STEPS,STEPS"))
+        assertEquals(HealthMetric.DEFAULT, HealthMetric.decode(""))
+        assertEquals(HealthMetric.DEFAULT, HealthMetric.decode(null))
+    }
+
+    @Test
+    fun move_upDownAndEdges() {
+        val l = HealthMetric.DEFAULT
+        assertEquals(listOf(HealthMetric.ACTIVITY, HealthMetric.STEPS) + l.drop(2), OverviewMath.move(l, HealthMetric.ACTIVITY, -1))
+        assertEquals(l, OverviewMath.move(l, HealthMetric.STEPS, -1))
+        assertEquals(l, OverviewMath.move(l, l.last(), +1))
+        assertEquals(l, OverviewMath.move(l, HealthMetric.SLEEP, +1))
+    }
 }

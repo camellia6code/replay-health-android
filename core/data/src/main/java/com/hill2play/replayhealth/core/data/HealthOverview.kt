@@ -5,16 +5,44 @@ import java.time.Duration
 import java.time.LocalDate
 import java.time.YearMonth
 
+/** 편집 화면의 묶음. 순서가 화면 순서다. */
+enum class MetricGroup(val label: String) { ACTIVITY("활동"), HEART("심장"), SLEEP("수면"), BODY("신체"), LIFE("식사·생활") }
+
 /**
- * "내 건강 데이터"(설정)에서 보여 주는 데이터 종류. 순서가 화면 순서다.
- * v1.1은 이 5종 고정. 사용자가 고르는 편집 화면은 다음 버전에서.
+ * "내 건강 데이터"(설정)에서 보여 줄 수 있는 데이터 종류.
+ * [DEFAULT] 5종을 기본으로 보여 주고, 사용자가 편집 화면에서 빼고 더하고 순서를 바꾼다.
+ * 혈압·혈당 같은 측정값은 보여 주지 않고 기록 기간과 횟수만 보여 준다(웰니스 앱).
  */
-enum class HealthMetric(val label: String) {
-    STEPS("걸음"),
-    ACTIVITY("활동 요약"),
-    EXERCISE("운동"),
-    HEART_RATE("심박"),
-    FLOORS("오른 층수"),
+enum class HealthMetric(val label: String, val group: MetricGroup) {
+    STEPS("걸음", MetricGroup.ACTIVITY),
+    ACTIVITY("활동 요약", MetricGroup.ACTIVITY),
+    EXERCISE("운동", MetricGroup.ACTIVITY),
+    FLOORS("오른 층수", MetricGroup.ACTIVITY),
+    HEART_RATE("심박", MetricGroup.HEART),
+    BLOOD_OXYGEN("혈중 산소", MetricGroup.HEART),
+    SLEEP("수면", MetricGroup.SLEEP),
+    BODY_COMPOSITION("체성분", MetricGroup.BODY),
+    BLOOD_PRESSURE("혈압", MetricGroup.BODY),
+    BLOOD_GLUCOSE("혈당", MetricGroup.BODY),
+    BODY_TEMPERATURE("체온", MetricGroup.BODY),
+    SKIN_TEMPERATURE("피부 온도", MetricGroup.BODY),
+    WATER_INTAKE("물 섭취", MetricGroup.LIFE),
+    NUTRITION("영양", MetricGroup.LIFE),
+    ENERGY_SCORE("에너지 점수", MetricGroup.LIFE),
+    ;
+
+    companion object {
+        /** 처음 보여 주는 5종과 순서. */
+        val DEFAULT: List<HealthMetric> = listOf(STEPS, ACTIVITY, EXERCISE, HEART_RATE, FLOORS)
+
+        /** 저장 문자열("STEPS,EXERCISE") → 목록. 모르는 이름은 버리고, 비면 기본값. */
+        fun decode(s: String?): List<HealthMetric> {
+            val list = s.orEmpty().split(',').mapNotNull { n -> entries.firstOrNull { it.name == n.trim() } }.distinct()
+            return list.ifEmpty { DEFAULT }
+        }
+
+        fun encode(list: List<HealthMetric>): String = list.distinct().joinToString(",") { it.name }
+    }
 }
 
 /** 한 달에 기록이 있는 날 수. */
@@ -27,6 +55,8 @@ data class Overview(
     val days: Int,
     val months: List<MonthCount>,
     val recent: List<Pair<String, String>>,
+    /** 개요가 완전하지 않을 때 알려 줄 말 (기록이 너무 많아 일부만 센 경우 등). */
+    val note: String? = null,
 )
 
 sealed interface OverviewResult {
@@ -38,11 +68,11 @@ sealed interface OverviewResult {
 
 /** 데이터 종류별 개요. 구현(Samsung Health Data SDK)은 `app` 모듈. */
 interface HealthOverviewSource {
-    /** 읽기 권한이 있는 종류. Samsung Health에 연결되어 있지 않으면 null. */
+    /** 읽기 권한이 있는 종류 (전체 중). Samsung Health에 연결되어 있지 않으면 null. */
     suspend fun granted(): Set<HealthMetric>?
 
-    /** 5종의 읽기 권한을 요청한다. 허용된 종류, 연결 전이면 null. */
-    suspend fun request(activity: Activity): Set<HealthMetric>?
+    /** [metrics]의 읽기 권한을 요청한다. 허용된 종류(전체 중), 연결 전이면 null. */
+    suspend fun request(activity: Activity, metrics: Set<HealthMetric>): Set<HealthMetric>?
 
     suspend fun overview(metric: HealthMetric): OverviewResult
 }
@@ -59,6 +89,14 @@ object OverviewMath {
             .takeWhile { it <= last }
             .map { MonthCount(it, counts[it] ?: 0) }
             .toList()
+    }
+
+    /** 목록에서 [m]을 한 칸 위(-1) 또는 아래(+1)로 옮긴다. 끝이면 그대로. */
+    fun move(list: List<HealthMetric>, m: HealthMetric, by: Int): List<HealthMetric> {
+        val i = list.indexOf(m)
+        val j = i + by
+        if (i < 0 || j !in list.indices) return list
+        return list.toMutableList().apply { add(j, removeAt(i)) }
     }
 
     /** 오늘을 포함한 최근 [n]일. */

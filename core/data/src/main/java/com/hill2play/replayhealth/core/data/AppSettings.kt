@@ -12,7 +12,7 @@ enum class ThemeMode(val label: String, val summary: String) {
     DARK("어둡게", "항상 어두운 화면"),
 }
 
-/** 앱 설정: 화면 모드, 첫 실행 안내를 마쳤는지, 개발자 옵션 켜짐 여부. */
+/** 앱 설정: 화면 모드, 첫 실행 안내를 마쳤는지, 개발자 옵션 켜짐 여부, 내 건강 데이터 목록. */
 interface AppSettings {
     val themeMode: StateFlow<ThemeMode>
     fun setThemeMode(mode: ThemeMode)
@@ -22,6 +22,10 @@ interface AppSettings {
 
     val developerMode: StateFlow<Boolean>
     fun setDeveloperMode(on: Boolean)
+
+    /** "내 건강 데이터"에 보여 줄 종류와 순서. 처음은 [HealthMetric.DEFAULT]. */
+    val dashboardMetrics: StateFlow<List<HealthMetric>>
+    fun setDashboardMetrics(list: List<HealthMetric>)
 }
 
 class SharedPreferencesAppSettings(context: Context) : AppSettings {
@@ -52,7 +56,17 @@ class SharedPreferencesAppSettings(context: Context) : AppSettings {
         prefs.edit().putBoolean(KEY_DEVELOPER, on).apply()
     }
 
+    private val _dashboardMetrics = MutableStateFlow(HealthMetric.decode(prefs.getString(KEY_DASHBOARD, null)))
+    override val dashboardMetrics: StateFlow<List<HealthMetric>> = _dashboardMetrics.asStateFlow()
+
+    override fun setDashboardMetrics(list: List<HealthMetric>) {
+        val clean = list.distinct().ifEmpty { HealthMetric.DEFAULT }
+        _dashboardMetrics.value = clean
+        prefs.edit().putString(KEY_DASHBOARD, HealthMetric.encode(clean)).apply()
+    }
+
     private companion object {
+        const val KEY_DASHBOARD = "dashboard_metrics"
         const val KEY_DEVELOPER = "developer_mode"
         const val KEY_ONBOARDING = "onboarding_done"
         const val KEY_THEME = "theme_mode"

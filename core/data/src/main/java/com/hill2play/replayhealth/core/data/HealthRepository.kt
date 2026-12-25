@@ -25,22 +25,31 @@ interface HealthRepository {
 }
 
 /** 기록이 있는 가장 가까운 달 (기준 달부터 과거로 최대 [maxMonths]개월). */
+/**
+ * [from]에서 가장 가까운 기록 있는 달. 앞뒤를 번갈아 찾되(같은 거리면 과거 먼저) 이번 달 이후로는 가지 않는다.
+ * 기록 시작 이전 달에서 찾아도 기록이 있는 첫 달로 돌아올 수 있다.
+ */
 suspend fun HealthRepository.nearestMonthWithRecords(from: YearMonth, maxMonths: Int = 36): YearMonth? {
+    val latest = YearMonth.from(today())
     for (i in 0..maxMonths) {
-        val m = from.minusMonths(i.toLong())
-        if (getMonth(m).isNotEmpty()) return m
+        val back = from.minusMonths(i.toLong())
+        if (!back.isAfter(latest) && getMonth(back).isNotEmpty()) return back
+        if (i == 0) continue
+        val forward = from.plusMonths(i.toLong())
+        if (!forward.isAfter(latest) && getMonth(forward).isNotEmpty()) return forward
     }
     return null
 }
 
-/** 웹앱 `recommendation(today)`를 저장소 위에서 실행한다. */
 suspend fun HealthRepository.recommend(): Recommendation {
     val today = today()
     RecommendationEngine.anniversaryOf(today)?.let { target ->
         getDay(target)?.let { return Recommendation(it, RecommendationEngine.ANNIVERSARY) }
     }
     val month = nearestMonthWithRecords(YearMonth.from(today)) ?: return Recommendation(null, RecommendationEngine.FALLBACK)
-    val latest = getMonth(month).filter { !it.date.isAfter(today) }.maxByOrNull { it.date }
+    // 오늘은 아직 진행 중인 하루라 추천하지 않는다. 이번 달에 오늘만 있으면 그 이전 달에서 찾는다.
+    val latest = getMonth(month).filter { it.date.isBefore(today) }.maxByOrNull { it.date }
+        ?: nearestMonthWithRecords(month.minusMonths(1))?.let { m -> getMonth(m).filter { it.date.isBefore(today) }.maxByOrNull { it.date } }
         ?: return Recommendation(null, RecommendationEngine.FALLBACK)
     return Recommendation(getDay(latest.date), RecommendationEngine.FALLBACK)
 }

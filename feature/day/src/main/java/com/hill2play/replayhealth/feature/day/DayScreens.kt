@@ -55,6 +55,7 @@ fun DayDetailScreen(
     val date = vm.date
     val day by vm.day.collectAsStateWithLifecycle()
     val recorded by vm.recorded.collectAsStateWithLifecycle()
+    val isToday by vm.isToday.collectAsStateWithLifecycle()
     val c = LocalReplayColors.current
     val loaded = (day as? Load.Ok)?.value
     ScreenFrame(if (loaded != null) DayStats.dateLabel(date) else "기록이 없는 날짜예요", onBack = onBack) {
@@ -67,6 +68,7 @@ fun DayDetailScreen(
                     NoRecord(onExplore)
                 } else {
                     MonthCalendar(YearMonth.from(date), recorded, date, onSelect)
+                    if (isToday) Small("오늘 기록은 아직 쌓이는 중이에요. 하루가 끝나면 숫자가 달라질 수 있어요.")
                     Metric(DayStats.total(v.hours))
                     val missing = DayStats.hasMissing(v)
                     Small("${if (missing) "확인된 기록 합계" else "하루 총 걸음"} · ${v.distanceLabel() ?: "거리 기록 없음"}")

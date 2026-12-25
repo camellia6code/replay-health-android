@@ -156,7 +156,12 @@ fun ReplayApp(health: HealthSource, settings: AppSettings, dark: Boolean) {
                     if (!onboarding && repo.source == Source.SAMPLE && connection != ConnectionState.Checking) {
                         val byChoice = pref == SourcePref.SAMPLE
                         Text(
-                            (if (byChoice) "샘플 기록을 보고 있어요" else "Samsung Health 연결 전이라 샘플 기록을 보여 드려요") + " · 바꾸기",
+                            when {
+                                byChoice -> "샘플 기록을 보고 있어요"
+                                connection is ConnectionState.NeedPermission -> "Samsung Health 읽기 권한이 없어 샘플 기록을 보여 드려요"
+                                connection is ConnectionState.PlatformIssue -> "Samsung Health를 쓸 수 없어 샘플 기록을 보여 드려요"
+                                else -> "Samsung Health를 확인하지 못해 샘플 기록을 보여 드려요"
+                            } + " · 바꾸기",
                             style = ReplayType.small,
                             color = c.ink,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)

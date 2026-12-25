@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -36,7 +37,9 @@ import com.hill2play.replayhealth.core.model.SampleData
 import com.hill2play.replayhealth.core.model.Source
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -50,7 +53,12 @@ data class HomeUiState(val source: Source, val recommendation: Load<Recommendati
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class HomeViewModel @Inject constructor(health: HealthSource) : ViewModel() {
-    val state: StateFlow<HomeUiState> = health.repository.flatMapLatest { repo ->
+    /** 앱을 켜 둔 채 자정이 지나면 "1년 전 오늘"이 바뀌어야 하므로, 화면에 돌아올 때 날짜를 다시 본다. */
+    private val today = MutableStateFlow(LocalDate.now())
+
+    fun onResume() { today.value = LocalDate.now() }
+
+    val state: StateFlow<HomeUiState> = combine(health.repository, today) { repo, _ -> repo }.flatMapLatest { repo ->
         flow {
             emit(HomeUiState(repo.source, Load.Loading))
             emit(HomeUiState(repo.source, runCatching { Load.Ok(repo.recommend()) }.getOrElse { Load.Fail(it.message ?: "") }))
@@ -62,6 +70,10 @@ class HomeViewModel @Inject constructor(health: HealthSource) : ViewModel() {
 @Composable
 fun HomeScreen(onReplay: (LocalDate) -> Unit, onExplore: (YearMonth?) -> Unit, onStates: () -> Unit) {
     val vm: HomeViewModel = hiltViewModel()
+    LifecycleResumeEffect(Unit) {
+        vm.onResume()
+        onPauseOrDispose {}
+    }
     val state by vm.state.collectAsStateWithLifecycle()
     val c = LocalReplayColors.current
     ScreenFrame("오늘, 꺼내볼 기억", eyebrow = "A MOMENT FROM YOUR PAST") {

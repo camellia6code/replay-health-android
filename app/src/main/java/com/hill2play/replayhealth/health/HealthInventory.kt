@@ -149,7 +149,7 @@ internal class HealthInventory(private val store: HealthDataStore) {
 
     // ---- 일별 집계 (기록일 수)
 
-    private suspend fun <T> daysByTime(op: AggregateOperation<T, AggregateRequest.LocalTimeBuilder<T>>): Days {
+    private suspend fun <T : Any> daysByTime(op: AggregateOperation<T, AggregateRequest.LocalTimeBuilder<T>>): Days {
         val dates = mutableListOf<LocalDate>()
         var token: String? = null
         var pages = 0
@@ -165,7 +165,7 @@ internal class HealthInventory(private val store: HealthDataStore) {
         return Days(dates.size, dates.minOrNull(), dates.maxOrNull())
     }
 
-    private suspend fun <T> daysByDate(op: AggregateOperation<T, AggregateRequest.LocalDateBuilder<T>>): Days {
+    private suspend fun <T : Any> daysByDate(op: AggregateOperation<T, AggregateRequest.LocalDateBuilder<T>>): Days {
         val dates = mutableListOf<LocalDate>()
         var token: String? = null
         var pages = 0
@@ -187,7 +187,7 @@ internal class HealthInventory(private val store: HealthDataStore) {
 
     // ---- 목표값 · 프로필
 
-    private suspend fun <T> goal(label: String, op: AggregateOperation<T, AggregateRequest.AllSourceLocalDateBuilder<T>>): Row {
+    private suspend fun <T : Any> goal(label: String, op: AggregateOperation<T, AggregateRequest.AllSourceLocalDateBuilder<T>>): Row {
         val res = store.aggregateData(op.requestBuilder.setLocalDateFilter(LocalDateFilter.of(SINCE, today.plusDays(1))).build())
         val v = res.dataList.firstOrNull()?.value ?: return Row(label, Status.NONE)
         return Row(label, Status.HAS, "마지막 설정값 $v")

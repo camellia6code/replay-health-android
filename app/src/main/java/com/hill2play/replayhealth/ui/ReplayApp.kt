@@ -157,15 +157,17 @@ fun ReplayApp(health: HealthSource, settings: AppSettings, crashes: CrashReports
     // 지난번에 앱이 꺼졌으면 알린다. 1주일 사용 확인용이라 개발자 옵션이 켜져 있을 때만.
     val unseenCrashes by crashes.unseen.collectAsStateWithLifecycle()
     val developer by settings.developerMode.collectAsStateWithLifecycle()
-    LaunchedEffect(unseenCrashes, developer) {
-        if (unseenCrashes > 0 && developer) {
-            crashes.markSeen()
-            val result = snackbar.showSnackbar(
-                "지난번에 앱이 예기치 않게 꺼졌어요 (${unseenCrashes}건)",
-                actionLabel = "기록 보기", duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) nav.navigate(Routes.CRASHES) { launchSingleTop = true }
-        }
+    // 키는 "알릴 것이 있는지"만. 알림을 띄우는 중에 건수가 바뀌어도 효과가 다시 시작되어 알림이 취소되지 않게,
+    // 읽음 표시는 알림이 끝난 뒤에 한다.
+    val crashNotice = unseenCrashes > 0 && developer
+    LaunchedEffect(crashNotice) {
+        if (!crashNotice) return@LaunchedEffect
+        val result = snackbar.showSnackbar(
+            "지난번에 앱이 예기치 않게 꺼졌어요 (${unseenCrashes}건)",
+            actionLabel = "기록 보기", duration = SnackbarDuration.Long,
+        )
+        crashes.markSeen()
+        if (result == SnackbarResult.ActionPerformed) nav.navigate(Routes.CRASHES) { launchSingleTop = true }
     }
 
     ReplayTheme(mode, dark) {

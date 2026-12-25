@@ -7,6 +7,7 @@ import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.CacheMaintenance
 import com.hill2play.replayhealth.core.data.CrashReports
 import com.hill2play.replayhealth.crash.FileCrashReports
+import com.hill2play.replayhealth.core.data.HealthOverviewSource
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.data.RoomCacheMaintenance
 import com.hill2play.replayhealth.core.data.RoomVaultRepository
@@ -15,6 +16,7 @@ import com.hill2play.replayhealth.core.data.VaultRepository
 import com.hill2play.replayhealth.core.database.HealthCacheDao
 import com.hill2play.replayhealth.core.database.HealthCacheDatabase
 import com.hill2play.replayhealth.core.database.VaultDatabase
+import com.hill2play.replayhealth.health.SamsungHealthOverview
 import com.hill2play.replayhealth.health.SamsungHealthSource
 import com.hill2play.replayhealth.health.SdkLog
 import dagger.Binds
@@ -34,6 +36,9 @@ import javax.inject.Singleton
 abstract class AppModule {
     @Binds
     abstract fun bindHealthSource(impl: SamsungHealthSource): HealthSource
+
+    @Binds
+    abstract fun bindHealthOverview(impl: SamsungHealthOverview): HealthOverviewSource
 
     @Binds
     abstract fun bindCrashReports(impl: FileCrashReports): CrashReports

@@ -9,6 +9,7 @@ import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.data.SampleHealthRepository
 import com.hill2play.replayhealth.core.model.ConnectionState
 import com.hill2play.replayhealth.core.model.SourcePref
+import com.samsung.android.sdk.health.data.HealthDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -69,6 +70,10 @@ class SamsungHealthSource @Inject constructor(
     }
 
     override fun resolve(activity: Activity): Boolean = connector.resolve(activity)
+
+    /** 연결된 경우에만 SDK 저장소 ("내 건강 데이터"처럼 걸음 외 종류를 읽을 때). */
+    internal fun connectedStore(): HealthDataStore? =
+        if (_connection.value == ConnectionState.Connected) connector.store else null
 
     override fun setSourcePref(pref: SourcePref) {
         _sourcePref.value = pref

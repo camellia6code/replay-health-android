@@ -5,7 +5,10 @@ import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.CacheMaintenance
 import com.hill2play.replayhealth.core.data.CrashReports
 import com.hill2play.replayhealth.core.data.HealthRepository
+import com.hill2play.replayhealth.core.data.HealthMetric
+import com.hill2play.replayhealth.core.data.HealthOverviewSource
 import com.hill2play.replayhealth.core.data.HealthSource
+import com.hill2play.replayhealth.core.data.OverviewResult
 import com.hill2play.replayhealth.core.data.SampleHealthRepository
 import com.hill2play.replayhealth.core.data.ThemeMode
 import com.hill2play.replayhealth.core.data.VaultRepository
@@ -38,6 +41,11 @@ object TestAppModule {
         override fun markSeen() = Unit
         override suspend fun list() = emptyList<com.hill2play.replayhealth.core.data.CrashReport>()
         override suspend fun clear() = Unit
+    }
+    @Provides @Singleton fun overview(): HealthOverviewSource = object : HealthOverviewSource {
+        override suspend fun granted(): Set<HealthMetric>? = null
+        override suspend fun request(activity: Activity): Set<HealthMetric>? = null
+        override suspend fun overview(metric: HealthMetric) = OverviewResult.NoData
     }
     @Provides @Singleton fun cache(): CacheMaintenance = object : CacheMaintenance {
         override suspend fun summary() = "테스트"

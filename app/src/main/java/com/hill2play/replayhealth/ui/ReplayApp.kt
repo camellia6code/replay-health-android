@@ -91,6 +91,7 @@ import com.hill2play.replayhealth.feature.onboarding.StatesScreen
 import com.hill2play.replayhealth.feature.postcard.PostcardScreen
 import com.hill2play.replayhealth.feature.settings.CrashLogScreen
 import com.hill2play.replayhealth.feature.settings.DeveloperOptionsScreen
+import com.hill2play.replayhealth.feature.settings.HealthDataScreen
 import com.hill2play.replayhealth.feature.settings.SettingsScreen
 import com.hill2play.replayhealth.feature.vault.VaultScreen
 import kotlinx.coroutines.launch
@@ -113,6 +114,7 @@ object Routes {
     const val DIAGNOSTICS = "settings/developer/diagnostics"
     const val INVENTORY = "settings/developer/inventory"
     const val CRASHES = "settings/developer/crashes"
+    const val HEALTH_DATA = "settings/health-data"
 
     fun explore(month: YearMonth? = null, date: LocalDate? = null) =
         "explore?month=${month ?: ""}&date=${date ?: ""}"
@@ -452,6 +454,7 @@ private fun ReplayNavHost(nav: NavHostController, start: String) {
                 versionName = BuildConfig.VERSION_NAME,
                 onBack = { nav.popBackStack() },
                 onConnection = { nav.navigate(Routes.STATES) },
+                onHealthData = { nav.navigate(Routes.HEALTH_DATA) },
                 onVault = { nav.goTop(Routes.VAULT) },
                 onDeveloper = { nav.navigate(Routes.DEVELOPER) })
         }
@@ -461,6 +464,9 @@ private fun ReplayNavHost(nav: NavHostController, start: String) {
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
                 onInventory = { nav.navigate(Routes.INVENTORY) },
                 onCrashes = { nav.navigate(Routes.CRASHES) })
+        }
+        composable(Routes.HEALTH_DATA) {
+            HealthDataScreen(onBack = { nav.popBackStack() }, onConnection = { nav.navigate(Routes.STATES) })
         }
         composable(Routes.CRASHES) {
             CrashLogScreen(onBack = { nav.popBackStack() })

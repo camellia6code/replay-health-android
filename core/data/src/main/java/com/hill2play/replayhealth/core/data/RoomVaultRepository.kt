@@ -2,8 +2,10 @@ package com.hill2play.replayhealth.core.data
 
 import android.content.Context
 import com.hill2play.replayhealth.core.database.DraftEntity
+import com.hill2play.replayhealth.core.database.LegacyReplayDb
 import com.hill2play.replayhealth.core.database.PostcardEntity
 import com.hill2play.replayhealth.core.database.VaultDao
+import com.hill2play.replayhealth.core.database.VaultDatabase
 import com.hill2play.replayhealth.core.model.Postcard
 import com.hill2play.replayhealth.core.model.Vault
 import kotlinx.coroutines.CoroutineScope
@@ -27,7 +29,8 @@ class RoomVaultRepository(
     private val scope: CoroutineScope,
     private val log: (String) -> Unit = {},
 ) : VaultRepository {
-    private val legacy = context.applicationContext.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val legacy = appContext.getSharedPreferences(LEGACY_PREFS, Context.MODE_PRIVATE)
     private val writeLock = Mutex()
     private var order = System.currentTimeMillis()
 
@@ -38,6 +41,7 @@ class RoomVaultRepository(
 
     init {
         write {
+            migrateLegacyRoom()
             migrateLegacy()
             load()
         }
@@ -79,7 +83,21 @@ class RoomVaultRepository(
         log("보관함: Room에서 메모 ${drafts.size}개, 엽서 ${cards.size}장 읽음")
     }
 
-    /** 이전 버전 JSON → Room. 옮긴 뒤에만 지운다. */
+    /** 0.1.0 개발판의 단일 DB(replay.db) → 보관함 DB. 옮긴 뒤에만 지운다. 캐시는 버린다. */
+    private suspend fun migrateLegacyRoom() {
+        val old = try {
+            LegacyReplayDb.read(appContext) ?: return
+        } catch (e: Exception) {
+            _storageError.value = "이전 버전에 저장한 기록을 읽지 못했어요. 그 기록은 지우지 않고 남겨 두었어요."
+            log("보관함 이전 실패(replay.db): ${e.message}")
+            return
+        }
+        dao.importAll(old.drafts, old.cards)
+        LegacyReplayDb.delete(appContext)
+        log("보관함 이전: replay.db → ${VaultDatabase.NAME} (메모 ${old.drafts.size}개, 엽서 ${old.cards.size}장)")
+    }
+
+    /** 이전 버전 JSON(SharedPreferences) → 보관함 DB. 옮긴 뒤에만 지운다. */
     private suspend fun migrateLegacy() {
         val raw = legacy.getString(LEGACY_KEY, null) ?: return
         val old = try {
@@ -94,7 +112,7 @@ class RoomVaultRepository(
         val cards = old.cards.mapIndexed { i, c -> c.toEntity(base - i) }
         dao.importAll(old.drafts.map { DraftEntity(it.key, it.value) }, cards)
         legacy.edit().remove(LEGACY_KEY).apply()
-        log("보관함 이전: SharedPreferences → Room (메모 ${old.drafts.size}개, 엽서 ${old.cards.size}장)")
+        log("보관함 이전: SharedPreferences → ${VaultDatabase.NAME} (메모 ${old.drafts.size}개, 엽서 ${old.cards.size}장)")
     }
 
     private fun nextOrder(): Long = synchronized(this) { order = maxOf(order + 1, System.currentTimeMillis()); order }

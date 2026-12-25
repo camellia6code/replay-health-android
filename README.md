@@ -41,7 +41,7 @@
 app                      MainActivity, 내비게이션, Hilt 연결(di/AppModule), Samsung Health SDK 구현(health/)
 core:model               Day, Postcard, Vault, 상태 타입, 샘플 데이터
 core:domain              DayStats(계산·문장), RecommendationEngine
-core:database            Room 데이터베이스 (보관함, 걸음 캐시)
+core:database            Room: 보관함 DB(replay_vault.db, 백업됨) + 걸음 캐시 DB(replay_cache.db, 백업 안 함)
 core:data                HealthRepository·HealthSource·VaultRepository 인터페이스, 샘플 저장소, 걸음 캐시, Room 보관함
 core:designsystem        테마, 공통 컴포넌트, 화면 틀, 엽서 이미지 생성
 feature:home             기억 홈 (A01)

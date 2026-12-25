@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 10~11 백업 규칙. data_extraction_rules.xml 과 같은 내용. -->
+<full-backup-content>
+    <include domain="database" path="replay_vault.db" />
+    <include domain="sharedpref" path="replay_settings.xml" />
+    <include domain="sharedpref" path="replay_vault.xml" />
+</full-backup-content>

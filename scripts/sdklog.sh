@@ -29,5 +29,8 @@ SH_PID=$("$ADB" shell pidof com.sec.android.app.shealth | tr -d '\r')
   echo
   echo "=== 3. Samsung Health 쪽에서 우리 앱을 언급한 로그 ==="
   "$ADB" logcat -d -v time | grep -i "$PKG" | grep -viE "ActivityTaskManager|WindowManager|InputDispatcher" | head -100
+  echo
+  echo "=== 4. 앱 저장 파일 (디버그 빌드만) ==="
+  "$ADB" shell run-as $PKG ls -l databases shared_prefs 2>&1
 } > "$OUT" 2>&1
 echo "저장: $OUT ($(wc -l < "$OUT") 줄)"

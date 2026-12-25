@@ -1,10 +1,20 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 12 이상 백업 규칙.
+  백업: 사용자가 쓴 기록(메모·엽서 DB)과 앱 설정만.
+  제외: 걸음 캐시 DB(Samsung Health에서 다시 읽을 수 있는 건강 데이터).
+  include 를 쓰면 나열한 것만 백업되므로, 캐시·기타 파일은 자동으로 빠진다.
+-->
 <data-extraction-rules>
-    <!-- 메모·엽서(vault)만 백업. 건강 데이터는 앱에 캐시하지 않는다. -->
     <cloud-backup>
+        <include domain="database" path="replay_vault.db" />
+        <include domain="sharedpref" path="replay_settings.xml" />
+        <!-- 0.1.0 이전 보관함(JSON). 아직 옮기기 전인 기기를 위해 남겨 둔다. -->
         <include domain="sharedpref" path="replay_vault.xml" />
     </cloud-backup>
     <device-transfer>
+        <include domain="database" path="replay_vault.db" />
+        <include domain="sharedpref" path="replay_settings.xml" />
         <include domain="sharedpref" path="replay_vault.xml" />
     </device-transfer>
 </data-extraction-rules>

@@ -2,6 +2,7 @@ package com.hill2play.replayhealth.di
 
 import android.content.Context
 import androidx.room.Room
+import androidx.room.RoomDatabase
 import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.CacheMaintenance
 import com.hill2play.replayhealth.core.data.HealthSource
@@ -10,7 +11,8 @@ import com.hill2play.replayhealth.core.data.RoomVaultRepository
 import com.hill2play.replayhealth.core.data.SharedPreferencesAppSettings
 import com.hill2play.replayhealth.core.data.VaultRepository
 import com.hill2play.replayhealth.core.database.HealthCacheDao
-import com.hill2play.replayhealth.core.database.ReplayDatabase
+import com.hill2play.replayhealth.core.database.HealthCacheDatabase
+import com.hill2play.replayhealth.core.database.VaultDatabase
 import com.hill2play.replayhealth.health.SamsungHealthSource
 import com.hill2play.replayhealth.health.SdkLog
 import dagger.Binds
@@ -37,19 +39,28 @@ abstract class AppModule {
         @Singleton
         fun provideAppScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+        /** 보관함 DB. 백업 대상이라 파일 하나로 끝나도록 TRUNCATE 저널을 쓴다. */
         @Provides
         @Singleton
-        fun provideDatabase(@ApplicationContext context: Context): ReplayDatabase =
-            Room.databaseBuilder(context, ReplayDatabase::class.java, ReplayDatabase.NAME).build()
+        fun provideVaultDatabase(@ApplicationContext context: Context): VaultDatabase =
+            Room.databaseBuilder(context, VaultDatabase::class.java, VaultDatabase.NAME)
+                .setJournalMode(RoomDatabase.JournalMode.TRUNCATE)
+                .build()
+
+        /** 걸음 캐시 DB. 백업하지 않는다. */
+        @Provides
+        @Singleton
+        fun provideHealthCacheDatabase(@ApplicationContext context: Context): HealthCacheDatabase =
+            Room.databaseBuilder(context, HealthCacheDatabase::class.java, HealthCacheDatabase.NAME).build()
 
         @Provides
-        fun provideHealthCacheDao(db: ReplayDatabase): HealthCacheDao = db.healthCacheDao()
+        fun provideHealthCacheDao(db: HealthCacheDatabase): HealthCacheDao = db.healthCacheDao()
 
         @Provides
         @Singleton
         fun provideVaultRepository(
             @ApplicationContext context: Context,
-            db: ReplayDatabase,
+            db: VaultDatabase,
             scope: CoroutineScope,
         ): VaultRepository = RoomVaultRepository(context, db.vaultDao(), scope, SdkLog::i)
 

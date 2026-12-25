@@ -33,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -202,7 +203,10 @@ private fun BottomNav(route: String, onGo: (String) -> Unit) {
                 }
             }
         }
-        Small("나의 기록에서, 나의 기억으로.", Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
+        // 장식 문구. 글자를 크게 쓰면(130% 이상) 본문 공간을 위해 숨긴다.
+        if (LocalDensity.current.fontScale < 1.3f) {
+            Small("나의 기록에서, 나의 기억으로.", Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp))
+        }
     }
 }
 

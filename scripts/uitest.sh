@@ -11,7 +11,14 @@ PKG=com.hill2play.replayhealth
 OUT=captures/uitest.txt
 mkdir -p captures
 
-./gradlew --no-configuration-cache :app:assembleDebug :app:assembleDebugAndroidTest 2>&1 | tail -5
+LOG=captures/uitest-build.log
+./gradlew --no-configuration-cache :app:assembleDebug :app:assembleDebugAndroidTest > "$LOG" 2>&1
+if [ $? -ne 0 ]; then
+  grep -E "^e: |What went wrong|Could not|> " "$LOG" | head -20
+  echo "빌드 실패 — 테스트를 실행하지 않았어요. 전체 기록: $LOG"
+  exit 1
+fi
+echo "빌드 성공"
 "$ADB" install -r -t app/build/outputs/apk/debug/app-debug.apk | tail -1
 "$ADB" install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk | tail -1
 echo "테스트 실행 중… (1~2분)"

@@ -13,6 +13,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.HealthSource
@@ -50,7 +53,13 @@ class MainActivity : ComponentActivity() {
                 onDispose {}
             }
             // Android 12+: 앱별 야간 모드로 저장해 두면 다음 실행의 시작 화면(창 배경)도 같은 모드로 뜬다.
-            LaunchedEffect(themeMode) { applyAppNightMode(themeMode) }
+            // 시스템이 이 값을 기억하므로, 사용자가 설정을 바꿀 때만 적용한다. 앱을 켤 때마다 적용하면
+            // 값이 다를 경우 화면이 한 번 다시 만들어진다(설정 변경으로 액티비티 재생성).
+            var appliedMode by rememberSaveable { mutableStateOf<ThemeMode?>(null) }
+            LaunchedEffect(themeMode) {
+                if (appliedMode != null && appliedMode != themeMode) applyAppNightMode(themeMode)
+                appliedMode = themeMode
+            }
             ReplayApp(health, settings, dark)
         }
     }

@@ -115,10 +115,10 @@ fun ExploreScreen(onChange: (YearMonth, LocalDate?) -> Unit, onDetail: (LocalDat
 
     ScreenFrame("어떤 날을 찾아볼까요?", eyebrow = "EXPLORE YOUR DAYS") {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            TextLink("이전", { onChange(s.month.minusMonths(1), null) })
+            TextLink("이전", { onChange(s.month.minusMonths(1), null) }, label = "이전 달")
             Text("${s.month.year}년 ${s.month.monthValue}월", style = ReplayType.h2.copy(fontSize = ReplayType.body.fontSize * 1.25f), color = c.ink)
             if (!s.canGoNext) Small("다음", Modifier.padding(8.dp), c.muted.copy(alpha = 0.4f))
-            else TextLink("다음", { onChange(s.month.plusMonths(1), null) })
+            else TextLink("다음", { onChange(s.month.plusMonths(1), null) }, label = "다음 달")
         }
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.soft).padding(4.dp)) {
             listOf("그래프" to false, "달력" to true).forEach { (label, cal) ->

@@ -68,11 +68,20 @@ fun ReplayButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
 }
 
 @Composable
-fun TextLink(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, danger: Boolean = false) {
+fun TextLink(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    danger: Boolean = false,
+    /** 화면 읽기 프로그램이 읽을 이름. 짧은 글자만으로 뜻이 모자랄 때(예: "이전" → "이전 달"). */
+    label: String? = null,
+) {
     val c = LocalReplayColors.current
     Text(
         text,
-        modifier = modifier.heightIn(min = 44.dp).clickable(onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp),
+        modifier = modifier.heightIn(min = 48.dp).clickable(onClickLabel = label, onClick = onClick)
+            .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+            .padding(vertical = 12.dp, horizontal = 4.dp),
         style = ReplayType.small.copy(fontSize = ReplayType.label.fontSize, textDecoration = TextDecoration.Underline),
         color = if (danger) Color(0xFFA33A2E) else c.muted,
     )

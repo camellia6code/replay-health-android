@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
 import com.hill2play.replayhealth.core.data.VaultRepository
 import com.hill2play.replayhealth.core.designsystem.BodyText
 import com.hill2play.replayhealth.core.designsystem.LocalNotify
@@ -43,7 +44,9 @@ class VaultViewModel @Inject constructor(private val vaultRepo: VaultRepository)
     val vault = vaultRepo.vault
     val storageError = vaultRepo.storageError
 
-    fun reloadVault() = vaultRepo.reload()
+    fun reloadVault(onResult: (Boolean) -> Unit) {
+        viewModelScope.launch { onResult(vaultRepo.reload()) }
+    }
     fun editDraft(date: String, text: String) = vaultRepo.editDraft(date, text)
     fun deleteCard(id: String): Boolean = vaultRepo.deleteCard(id)
 }
@@ -65,7 +68,9 @@ fun VaultScreen(onEdit: (LocalDate) -> Unit, onHome: () -> Unit) {
         storageError?.let {
             MessageCard("저장소 확인 필요", source = null) {
                 BodyText(it)
-                ReplayButton("저장소 다시 확인", { vm.reloadVault() }, secondary = true)
+                ReplayButton("저장소 다시 확인", {
+                    vm.reloadVault { ok -> notify(if (ok) "저장된 기록을 다시 읽었어요." else "아직 저장소를 읽을 수 없어요.") }
+                }, secondary = true)
             }
         }
         Text("이 기기에 간직한 ${vault.cards.size}장의 기억", style = ReplayType.body, color = c.muted)

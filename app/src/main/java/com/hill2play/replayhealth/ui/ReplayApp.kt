@@ -32,6 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.activity.compose.BackHandler
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -197,12 +199,48 @@ private fun BottomNav(route: String, onGo: (String) -> Unit) {
  * 각 화면의 ViewModel은 Hilt가 만들고, 경로 인자(date·mode·skip 등)는 SavedStateHandle로 받는다.
  * 여기서는 경로 정의와 화면 간 이동만 맡는다.
  */
+/**
+ * 웹앱 "이전" 버튼의 목적지.
+ * @param pattern 목적지 경로 패턴, @param route 실제로 갈 경로, @param args 같은 화면인지 판단할 인자
+ */
+private class BackTarget(val pattern: String, val route: String, vararg val args: Pair<String, String>)
+
+private fun NavBackStackEntry?.matches(t: BackTarget): Boolean =
+    this != null && destination.route == t.pattern && t.args.all { (k, v) -> arguments?.getString(k) == v }
+
+/**
+ * 이전 버튼과 시스템 뒤로 가기가 같은 곳으로 가게 한다.
+ * - 바로 앞 화면이 목적지면 그냥 뒤로 간다. 이때는 가로채지 않아 예측형 뒤로 가기 애니메이션이 그대로 나온다.
+ * - 아니면(보관함에서 엽서를 연 경우 등) 지금 화면을 목적지로 바꾼다. 홈·탐색은 탭이므로 탭 이동과 같게 쌓는다.
+ */
+private fun NavHostController.backTo(t: BackTarget) {
+    when {
+        previousBackStackEntry.matches(t) -> popBackStack()
+        t.pattern == Routes.HOME || t.pattern == Routes.EXPLORE -> goTop(t.route)
+        else -> navigate(t.route) {
+            currentDestination?.route?.let { popUpTo(it) { inclusive = true } }
+            launchSingleTop = true
+        }
+    }
+}
+
+@Composable
+private fun backRule(nav: NavHostController, target: BackTarget): () -> Unit {
+    val intercept = !nav.previousBackStackEntry.matches(target)
+    BackHandler(enabled = intercept) { nav.backTo(target) }
+    return { nav.backTo(target) }
+}
+
 @Composable
 private fun ReplayNavHost(nav: NavHostController, start: String) {
     val dateArg = navArgument("date") { type = NavType.StringType }
     val modeArg = navArgument("mode") { type = NavType.StringType; defaultValue = "a" }
     fun NavHostController.date() = LocalDate.parse(currentBackStackEntry!!.arguments!!.getString("date"))
     fun NavHostController.mode() = FlowMode.of(currentBackStackEntry!!.arguments?.getString("mode"))
+    fun NavBackStackEntry.date() = LocalDate.parse(arguments!!.getString("date"))
+    fun NavBackStackEntry.mode() = FlowMode.of(arguments?.getString("mode"))
+    fun replayTarget(date: LocalDate, mode: FlowMode) =
+        BackTarget(Routes.REPLAY, Routes.replay(date, mode), "date" to date.toString(), "mode" to mode.key)
 
     NavHost(nav, startDestination = start) {
         composable(Routes.ONBOARDING) {
@@ -227,16 +265,26 @@ private fun ReplayNavHost(nav: NavHostController, start: String) {
                 onChange = { m, d -> nav.navigate(Routes.explore(m, d)) { popUpTo(Routes.EXPLORE) { inclusive = true } } },
                 onDetail = { nav.navigate(Routes.day(it)) })
         }
-        composable(Routes.DAY, arguments = listOf(dateArg, modeArg)) {
+        composable(Routes.DAY, arguments = listOf(dateArg, modeArg)) { entry ->
+            val date = entry.date()
+            // 웹앱: 날짜 상세의 이전 → 그 달의 탐색 (선택한 날짜는 유지)
+            val back = backRule(nav, BackTarget(Routes.EXPLORE, Routes.explore(YearMonth.from(date), date), "month" to YearMonth.from(date).toString()))
             DayDetailScreen(
-                onBack = { nav.popBackStack() },
+                onBack = back,
                 onSelect = { nav.navigate(Routes.day(it)) { popUpTo(Routes.DAY) { inclusive = true } } },
                 onReplay = { nav.navigate(Routes.replay(nav.date(), FlowMode.B)) },
                 onExplore = { nav.goTop(Routes.explore()) })
         }
-        composable(Routes.REPLAY, arguments = listOf(dateArg, modeArg)) {
+        composable(Routes.REPLAY, arguments = listOf(dateArg, modeArg)) { entry ->
+            val date = entry.date()
+            // 웹앱: 리플레이의 이전 → A 흐름은 홈, B 흐름은 그날 상세
+            val back = backRule(
+                nav,
+                if (entry.mode() == FlowMode.A) BackTarget(Routes.HOME, Routes.HOME)
+                else BackTarget(Routes.DAY, Routes.day(date), "date" to date.toString()),
+            )
             ReplayScreen(
-                onBack = { nav.popBackStack() },
+                onBack = back,
                 onNext = {
                     val date = nav.date(); val mode = nav.mode()
                     nav.navigate(if (mode == FlowMode.A) Routes.memory(date, mode) else Routes.postcard(date, mode))
@@ -244,18 +292,23 @@ private fun ReplayNavHost(nav: NavHostController, start: String) {
                 onPostcard = { nav.navigate(Routes.postcard(nav.date(), nav.mode())) },
                 onExplore = { nav.goTop(Routes.explore()) })
         }
-        composable(Routes.MEMORY, arguments = listOf(dateArg, modeArg)) {
+        composable(Routes.MEMORY, arguments = listOf(dateArg, modeArg)) { entry ->
+            val back = backRule(nav, replayTarget(entry.date(), entry.mode()))
             MemoryScreen(
-                onBack = { nav.popBackStack() },
-                onPostcard = { skip -> nav.navigate(Routes.postcard(nav.date(), nav.mode(), skip)) },
+                onBack = back,
+                // 엽서의 이전은 리플레이이므로, 기억 남기기는 쌓지 않고 엽서로 바꾼다.
+                onPostcard = { skip ->
+                    nav.navigate(Routes.postcard(entry.date(), entry.mode(), skip)) { popUpTo(Routes.MEMORY) { inclusive = true } }
+                },
                 onExplore = { nav.goTop(Routes.explore()) })
         }
         composable(
             Routes.POSTCARD,
             arguments = listOf(dateArg, modeArg, navArgument("skip") { type = NavType.BoolType; defaultValue = false }),
-        ) {
+        ) { entry ->
+            val back = backRule(nav, replayTarget(entry.date(), entry.mode()))
             PostcardScreen(
-                onBack = { nav.popBackStack() },
+                onBack = back,
                 onVault = { nav.goTop(Routes.VAULT) },
                 onExplore = { nav.goTop(Routes.explore()) })
         }

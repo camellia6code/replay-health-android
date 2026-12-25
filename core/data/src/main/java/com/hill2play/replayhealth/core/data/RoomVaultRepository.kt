@@ -9,12 +9,14 @@ import com.hill2play.replayhealth.core.database.VaultDatabase
 import com.hill2play.replayhealth.core.model.Postcard
 import com.hill2play.replayhealth.core.model.Vault
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
 /**
  * Room에 저장하는 보관함.
@@ -47,7 +49,20 @@ class RoomVaultRepository(
         }
     }
 
-    override fun reload() = write { load() }
+    override suspend fun reload(): Boolean = withContext(Dispatchers.IO) {
+        writeLock.withLock {
+            _storageError.value = null
+            runCatching {
+                migrateLegacyRoom()
+                migrateLegacy()
+                load()
+            }.onFailure {
+                _storageError.value = READ_FAILED
+                log("보관함 다시 읽기 실패: ${it.message}")
+            }
+            _storageError.value == null
+        }
+    }
 
     override fun editDraft(date: String, text: String) {
         _vault.value = _vault.value.withDraft(date, text)
@@ -121,7 +136,7 @@ class RoomVaultRepository(
         scope.launch {
             writeLock.withLock {
                 runCatching { block() }.onFailure {
-                    _storageError.value = "기기에 저장하지 못했어요. 메모는 이 화면에 남아 있습니다."
+                    _storageError.value = WRITE_FAILED
                     log("보관함 저장 실패: ${it.message}")
                 }
             }
@@ -131,6 +146,9 @@ class RoomVaultRepository(
     private fun Postcard.toEntity(sortKey: Long) = PostcardEntity(id, date, memory, summary, savedAt, sortKey)
 
     private companion object {
+        // 웹앱과 같은 문구
+        const val WRITE_FAILED = "기기 저장 공간이 부족하거나 저장이 차단되었어요. 메모는 이 화면에 남아 있습니다."
+        const val READ_FAILED = "기기에 저장된 기록을 읽지 못했어요. 새 메모는 화면에만 유지됩니다."
         const val LEGACY_PREFS = "replay_vault"
         const val LEGACY_KEY = "replay-health-web:v1"
     }

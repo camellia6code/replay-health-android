@@ -45,7 +45,8 @@ interface VaultRepository {
     /** 저장소를 읽거나 쓰지 못했을 때의 안내 문구. 이때 변경은 화면에만 유지된다. */
     val storageError: StateFlow<String?>
 
-    fun reload()
+    /** 저장소를 다시 읽는다. 읽었으면 true (웹앱 "저장소 다시 확인"). */
+    suspend fun reload(): Boolean
     fun editDraft(date: String, text: String)
     fun saveCard(card: Postcard): Boolean
     fun deleteCard(id: String): Boolean

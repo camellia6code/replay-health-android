@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.ui.ReplayApp
 import dagger.hilt.android.AndroidEntryPoint
@@ -19,6 +20,7 @@ class ReplayHealthApp : Application()
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var health: HealthSource
+    @Inject lateinit var settings: AppSettings
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -27,7 +29,7 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        setContent { ReplayApp(health) }
+        setContent { ReplayApp(health, settings) }
     }
 
     override fun onResume() {

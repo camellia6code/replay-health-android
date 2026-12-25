@@ -41,6 +41,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.hill2play.replayhealth.BuildConfig
 import com.hill2play.replayhealth.R
+import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.designsystem.LocalNotify
 import com.hill2play.replayhealth.core.designsystem.LocalReplayColors
@@ -58,6 +59,7 @@ import com.hill2play.replayhealth.feature.home.HomeScreen
 import com.hill2play.replayhealth.feature.memory.MemoryScreen
 import com.hill2play.replayhealth.feature.onboarding.DiagnosticsScreen
 import com.hill2play.replayhealth.feature.onboarding.InventoryScreen
+import com.hill2play.replayhealth.feature.onboarding.OnboardingScreen
 import com.hill2play.replayhealth.feature.onboarding.StatesScreen
 import com.hill2play.replayhealth.feature.postcard.PostcardScreen
 import com.hill2play.replayhealth.feature.settings.DeveloperOptionsScreen
@@ -69,6 +71,7 @@ import java.time.YearMonth
 
 /** 화면 경로. 웹앱 `parseRoute` 의 경로를 그대로 따른다. */
 object Routes {
+    const val ONBOARDING = "onboarding"
     const val HOME = "home"
     const val EXPLORE = "explore?month={month}&date={date}"
     const val DAY = "days/{date}?mode={mode}"
@@ -91,10 +94,12 @@ object Routes {
 }
 
 @Composable
-fun ReplayApp(health: HealthSource) {
+fun ReplayApp(health: HealthSource, settings: AppSettings) {
     val nav = rememberNavController()
+    // 첫 실행이면 안내부터. 시작 화면은 처음 한 번만 정한다.
+    val start = remember { if (settings.onboardingDone.value) Routes.HOME else Routes.ONBOARDING }
     val entry by nav.currentBackStackEntryAsState()
-    val route = entry?.destination?.route ?: Routes.HOME
+    val route = entry?.destination?.route ?: start
     val modeArg = entry?.arguments?.getString("mode")
     // 웹앱: explore/detail 은 항상 B, 나머지는 mode 인자, 홈·보관함·안내는 A
     val mode = when {
@@ -114,7 +119,8 @@ fun ReplayApp(health: HealthSource) {
         CompositionLocalProvider(LocalNotify provides notify) {
             Box(Modifier.fillMaxSize().background(c.bg)) {
                 Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-                    Row(
+                    val onboarding = route == Routes.ONBOARDING
+                    if (!onboarding) Row(
                         Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -130,7 +136,7 @@ fun ReplayApp(health: HealthSource) {
                         }
                     }
                     // 실제 기록을 볼 때는 아무것도 표시하지 않고, 샘플일 때만 알린다.
-                    if (repo.source == Source.SAMPLE && connection != ConnectionState.Checking) {
+                    if (!onboarding && repo.source == Source.SAMPLE && connection != ConnectionState.Checking) {
                         val byChoice = pref == SourcePref.SAMPLE
                         Text(
                             (if (byChoice) "샘플 기록을 보고 있어요" else "Samsung Health 연결 전이라 샘플 기록을 보여 드려요") + " · 바꾸기",
@@ -145,9 +151,9 @@ fun ReplayApp(health: HealthSource) {
                         )
                     }
                     Box(Modifier.weight(1f)) {
-                        ReplayNavHost(nav)
+                        ReplayNavHost(nav, start)
                     }
-                    BottomNav(route) { nav.goTop(it) }
+                    if (!onboarding) BottomNav(route) { nav.goTop(it) }
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 72.dp))
             }
@@ -192,13 +198,18 @@ private fun BottomNav(route: String, onGo: (String) -> Unit) {
  * 여기서는 경로 정의와 화면 간 이동만 맡는다.
  */
 @Composable
-private fun ReplayNavHost(nav: NavHostController) {
+private fun ReplayNavHost(nav: NavHostController, start: String) {
     val dateArg = navArgument("date") { type = NavType.StringType }
     val modeArg = navArgument("mode") { type = NavType.StringType; defaultValue = "a" }
     fun NavHostController.date() = LocalDate.parse(currentBackStackEntry!!.arguments!!.getString("date"))
     fun NavHostController.mode() = FlowMode.of(currentBackStackEntry!!.arguments?.getString("mode"))
 
-    NavHost(nav, startDestination = Routes.HOME) {
+    NavHost(nav, startDestination = start) {
+        composable(Routes.ONBOARDING) {
+            OnboardingScreen(onDone = {
+                nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
+            })
+        }
         composable(Routes.HOME) {
             HomeScreen(
                 onReplay = { nav.navigate(Routes.replay(it, FlowMode.A)) },

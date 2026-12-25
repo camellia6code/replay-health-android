@@ -18,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hill2play.replayhealth.core.data.AppSettings
+import com.hill2play.replayhealth.core.data.CrashReports
+import com.hill2play.replayhealth.crash.FileCrashReports
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.data.ThemeMode
 import com.hill2play.replayhealth.ui.ReplayApp
@@ -26,12 +28,21 @@ import dagger.hilt.android.HiltAndroidApp
 import javax.inject.Inject
 
 @HiltAndroidApp
-class ReplayHealthApp : Application()
+class ReplayHealthApp : Application() {
+    @Inject lateinit var crashes: FileCrashReports
+
+    override fun onCreate() {
+        super.onCreate()
+        // 앱이 예기치 않게 꺼지면 원인을 기기 안에 남긴다(개발자 옵션 > 크래시 기록).
+        crashes.install()
+    }
+}
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     @Inject lateinit var health: HealthSource
     @Inject lateinit var settings: AppSettings
+    @Inject lateinit var crashes: CrashReports
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,7 +71,7 @@ class MainActivity : ComponentActivity() {
                 if (appliedMode != null && appliedMode != themeMode) applyAppNightMode(themeMode)
                 appliedMode = themeMode
             }
-            ReplayApp(health, settings, dark)
+            ReplayApp(health, settings, crashes, dark)
         }
     }
 

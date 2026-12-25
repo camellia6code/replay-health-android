@@ -33,7 +33,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -65,6 +67,7 @@ import androidx.navigation.navArgument
 import com.hill2play.replayhealth.BuildConfig
 import com.hill2play.replayhealth.R
 import com.hill2play.replayhealth.core.data.AppSettings
+import com.hill2play.replayhealth.core.data.CrashReports
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.designsystem.LocalNotify
 import com.hill2play.replayhealth.core.designsystem.LocalReduceMotion
@@ -86,6 +89,7 @@ import com.hill2play.replayhealth.feature.onboarding.InventoryScreen
 import com.hill2play.replayhealth.feature.onboarding.OnboardingScreen
 import com.hill2play.replayhealth.feature.onboarding.StatesScreen
 import com.hill2play.replayhealth.feature.postcard.PostcardScreen
+import com.hill2play.replayhealth.feature.settings.CrashLogScreen
 import com.hill2play.replayhealth.feature.settings.DeveloperOptionsScreen
 import com.hill2play.replayhealth.feature.settings.SettingsScreen
 import com.hill2play.replayhealth.feature.vault.VaultScreen
@@ -108,6 +112,7 @@ object Routes {
     const val DEVELOPER = "settings/developer"
     const val DIAGNOSTICS = "settings/developer/diagnostics"
     const val INVENTORY = "settings/developer/inventory"
+    const val CRASHES = "settings/developer/crashes"
 
     fun explore(month: YearMonth? = null, date: LocalDate? = null) =
         "explore?month=${month ?: ""}&date=${date ?: ""}"
@@ -118,7 +123,7 @@ object Routes {
 }
 
 @Composable
-fun ReplayApp(health: HealthSource, settings: AppSettings, dark: Boolean) {
+fun ReplayApp(health: HealthSource, settings: AppSettings, crashes: CrashReports, dark: Boolean) {
     val nav = rememberNavController()
     // 첫 실행이면 안내부터. 시작 화면은 처음 한 번만 정한다.
     val start = remember { if (settings.onboardingDone.value) Routes.HOME else Routes.ONBOARDING }
@@ -146,6 +151,20 @@ fun ReplayApp(health: HealthSource, settings: AppSettings, dark: Boolean) {
         else if (sawConnected && connection != ConnectionState.Checking && pref == SourcePref.AUTO) {
             sawConnected = false
             notify("내 기록을 불러올 수 없어 샘플로 바꿨어요.")
+        }
+    }
+
+    // 지난번에 앱이 꺼졌으면 알린다. 1주일 사용 확인용이라 개발자 옵션이 켜져 있을 때만.
+    val unseenCrashes by crashes.unseen.collectAsStateWithLifecycle()
+    val developer by settings.developerMode.collectAsStateWithLifecycle()
+    LaunchedEffect(unseenCrashes, developer) {
+        if (unseenCrashes > 0 && developer) {
+            crashes.markSeen()
+            val result = snackbar.showSnackbar(
+                "지난번에 앱이 예기치 않게 꺼졌어요 (${unseenCrashes}건)",
+                actionLabel = "기록 보기", duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) nav.navigate(Routes.CRASHES) { launchSingleTop = true }
         }
     }
 
@@ -438,7 +457,11 @@ private fun ReplayNavHost(nav: NavHostController, start: String) {
             DeveloperOptionsScreen(
                 onBack = { nav.popBackStack() },
                 onDiagnostics = { nav.navigate(Routes.DIAGNOSTICS) },
-                onInventory = { nav.navigate(Routes.INVENTORY) })
+                onInventory = { nav.navigate(Routes.INVENTORY) },
+                onCrashes = { nav.navigate(Routes.CRASHES) })
+        }
+        composable(Routes.CRASHES) {
+            CrashLogScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.DIAGNOSTICS) {
             DiagnosticsScreen(onBack = { nav.popBackStack() })

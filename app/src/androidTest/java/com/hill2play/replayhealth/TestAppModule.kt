@@ -3,6 +3,7 @@ package com.hill2play.replayhealth
 import android.app.Activity
 import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.CacheMaintenance
+import com.hill2play.replayhealth.core.data.CrashReports
 import com.hill2play.replayhealth.core.data.HealthRepository
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.data.SampleHealthRepository
@@ -32,6 +33,12 @@ object TestAppModule {
     @Provides @Singleton fun health(): HealthSource = FakeHealthSource()
     @Provides @Singleton fun vault(): VaultRepository = FakeVaultRepository()
     @Provides @Singleton fun settings(): AppSettings = FakeAppSettings()
+    @Provides @Singleton fun crashes(): CrashReports = object : CrashReports {
+        override val unseen = MutableStateFlow(0)
+        override fun markSeen() = Unit
+        override suspend fun list() = emptyList<com.hill2play.replayhealth.core.data.CrashReport>()
+        override suspend fun clear() = Unit
+    }
     @Provides @Singleton fun cache(): CacheMaintenance = object : CacheMaintenance {
         override suspend fun summary() = "테스트"
         override suspend fun clear() = Unit

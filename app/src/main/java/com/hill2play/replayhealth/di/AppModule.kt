@@ -5,6 +5,8 @@ import androidx.room.Room
 import androidx.room.RoomDatabase
 import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.CacheMaintenance
+import com.hill2play.replayhealth.core.data.CrashReports
+import com.hill2play.replayhealth.crash.FileCrashReports
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.data.RoomCacheMaintenance
 import com.hill2play.replayhealth.core.data.RoomVaultRepository
@@ -32,6 +34,9 @@ import javax.inject.Singleton
 abstract class AppModule {
     @Binds
     abstract fun bindHealthSource(impl: SamsungHealthSource): HealthSource
+
+    @Binds
+    abstract fun bindCrashReports(impl: FileCrashReports): CrashReports
 
     companion object {
         /** 앱이 살아 있는 동안 쓰는 작업 범위 (DB 쓰기 등). */

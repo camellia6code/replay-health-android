@@ -83,9 +83,8 @@ fun StatesScreen(onBack: () -> Unit, onMissingExample: () -> Unit, onHome: () ->
         when (val s = state) {
             ConnectionState.Checking -> MessageCard("Samsung Health 확인 중", source = null) { BodyText("연결 상태를 확인하고 있어요.") }
             ConnectionState.Connected -> MessageCard("Samsung Health에 연결됐어요", source = "걸음·활동 요약 읽기 권한") {
-                BodyText(if (repo.source == Source.SAMSUNG_HEALTH) "내 실제 걸음 기록을 보여 드려요." else "지금은 샘플 기록을 보고 있어요.")
-                if (pref == SourcePref.AUTO) ReplayButton("샘플 기록으로 보기", { vm.setSourcePref(SourcePref.SAMPLE) }, secondary = true)
-                else ReplayButton("내 기록으로 보기", { vm.setSourcePref(SourcePref.AUTO) })
+                BodyText(if (repo.source == Source.SAMSUNG_HEALTH) "내 실제 걸음 기록을 보여 드려요." else "지금은 샘플 기록을 보고 있어요. 설정 > 데이터 출처에서 바꿀 수 있어요.")
+                if (pref == SourcePref.SAMPLE) ReplayButton("내 기록으로 보기", { vm.setSourcePref(SourcePref.AUTO) })
             }
             ConnectionState.NeedPermission -> MessageCard("읽기 권한이 필요해요", source = "걸음 수와 활동 요약(거리)만 읽어요. 기록은 이 기기 밖으로 보내지 않아요.") {
                 BodyText("Samsung Health에서 Replay Health의 읽기를 허용해 주세요.")

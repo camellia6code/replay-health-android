@@ -4,11 +4,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -17,6 +20,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
@@ -33,21 +37,23 @@ import com.hill2play.replayhealth.core.designsystem.ReplayType
 import com.hill2play.replayhealth.core.designsystem.ScreenFrame
 import com.hill2play.replayhealth.core.designsystem.Small
 import com.hill2play.replayhealth.core.model.ConnectionState
-import com.hill2play.replayhealth.core.model.Source
+import com.hill2play.replayhealth.core.model.SourcePref
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
-    health: HealthSource,
+    private val health: HealthSource,
     private val vaultRepo: VaultRepository,
     private val settings: AppSettings,
 ) : ViewModel() {
     val connection = health.connection
     val repository = health.repository
+    val sourcePref = health.sourcePref
     val vault = vaultRepo.vault
     val developerMode = settings.developerMode
 
+    fun setSourcePref(pref: SourcePref) = health.setSourcePref(pref)
     fun enableDeveloperMode() = settings.setDeveloperMode(true)
     fun disableDeveloperMode() = settings.setDeveloperMode(false)
     fun clearLocalData() = vaultRepo.clear()
@@ -70,16 +76,18 @@ fun SettingsScreen(
 ) {
     val vm: SettingsViewModel = hiltViewModel()
     val connection by vm.connection.collectAsStateWithLifecycle()
-    val repo by vm.repository.collectAsStateWithLifecycle()
     val vault by vm.vault.collectAsStateWithLifecycle()
     val developer by vm.developerMode.collectAsStateWithLifecycle()
+    val pref by vm.sourcePref.collectAsStateWithLifecycle()
     val notify = LocalNotify.current
     var taps by remember { mutableIntStateOf(0) }
     var confirmClear by remember { mutableStateOf(false) }
+    var chooseSource by remember { mutableStateOf(false) }
 
     ScreenFrame("설정", eyebrow = "SETTINGS", onBack = onBack) {
         Section("데이터")
-        SettingsRow("연결과 기록 안내", connectionSummary(connection, repo.source), onConnection)
+        SettingsRow("데이터 출처", sourceSummary(pref, connection), { chooseSource = true })
+        SettingsRow("연결과 기록 안내", connectionSummary(connection), onConnection)
 
         Section("기록 관리")
         SettingsRow("엽서 보관함", "이 기기에 ${vault.cards.size}장", onVault)
@@ -104,6 +112,27 @@ fun SettingsScreen(
             Section("개발자")
             SettingsRow("개발자 옵션", "SDK 진단, 데이터 보유 현황", onDeveloper)
         }
+    }
+
+    if (chooseSource) {
+        val connected = connection == ConnectionState.Connected
+        AlertDialog(
+            onDismissRequest = { chooseSource = false },
+            title = { Text("데이터 출처") },
+            text = {
+                Column {
+                    SourceOption("내 기록", if (connected) "Samsung Health의 실제 걸음 기록" else "Samsung Health에 연결하면 바뀌어요", pref == SourcePref.AUTO) {
+                        vm.setSourcePref(SourcePref.AUTO); chooseSource = false
+                        notify(if (connected) "내 기록으로 바꿨어요." else "Samsung Health에 연결하면 내 기록으로 바뀌어요.")
+                    }
+                    SourceOption("샘플 기록", "웹앱과 같은 예시 4일 (2025년 9월)", pref == SourcePref.SAMPLE) {
+                        vm.setSourcePref(SourcePref.SAMPLE); chooseSource = false
+                        notify("샘플 기록으로 바꿨어요.")
+                    }
+                }
+            },
+            confirmButton = { TextButton({ chooseSource = false }) { Text("닫기") } },
+        )
     }
 
     if (confirmClear) {
@@ -162,13 +191,32 @@ private fun SettingsRow(title: String, summary: String?, onClick: () -> Unit, da
 
 private val DANGER = androidx.compose.ui.graphics.Color(0xFFB3261E)
 
-private fun connectionSummary(state: ConnectionState, source: Source): String {
-    val s = when (state) {
+@Composable
+private fun SourceOption(title: String, summary: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(title, style = ReplayType.body, color = LocalReplayColors.current.ink)
+            Text(summary, style = ReplayType.small, color = LocalReplayColors.current.muted)
+        }
+    }
+}
+
+private fun sourceSummary(pref: SourcePref, state: ConnectionState): String = when {
+    pref == SourcePref.SAMPLE -> "샘플 기록"
+    state == ConnectionState.Connected -> "내 기록 (Samsung Health)"
+    else -> "내 기록 · 연결 전이라 지금은 샘플을 보여 드려요"
+}
+
+private fun connectionSummary(state: ConnectionState): String {
+    return when (state) {
         ConnectionState.Checking -> "Samsung Health · 확인 중"
         ConnectionState.Connected -> "Samsung Health · 연결됨"
         ConnectionState.NeedPermission -> "Samsung Health · 읽기 권한 필요"
         is ConnectionState.PlatformIssue -> "Samsung Health · 사용할 수 없음"
         is ConnectionState.Failed -> "Samsung Health · 확인 실패"
     }
-    return if (source == Source.SAMPLE) "$s · 샘플 기록 보는 중" else s
 }

@@ -28,8 +28,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,8 +47,10 @@ import com.hill2play.replayhealth.core.designsystem.LocalReplayColors
 import com.hill2play.replayhealth.core.designsystem.ReplayTheme
 import com.hill2play.replayhealth.core.designsystem.ReplayType
 import com.hill2play.replayhealth.core.designsystem.Small
+import com.hill2play.replayhealth.core.model.ConnectionState
 import com.hill2play.replayhealth.core.model.FlowMode
 import com.hill2play.replayhealth.core.model.Source
+import com.hill2play.replayhealth.core.model.SourcePref
 import com.hill2play.replayhealth.feature.day.DayDetailScreen
 import com.hill2play.replayhealth.feature.day.ReplayScreen
 import com.hill2play.replayhealth.feature.explore.ExploreScreen
@@ -103,6 +103,8 @@ fun ReplayApp(health: HealthSource) {
         else -> FlowMode.A
     }
     val repo by health.repository.collectAsStateWithLifecycle()
+    val pref by health.sourcePref.collectAsStateWithLifecycle()
+    val connection by health.connection.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val notify: (String) -> Unit = { msg -> scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
@@ -123,22 +125,24 @@ fun ReplayApp(health: HealthSource) {
                             color = c.ink,
                             modifier = Modifier.clickable { nav.goTop(Routes.HOME) },
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            // 데이터 출처 상태. 누르면 연결과 기록 안내
-                            val mine = repo.source != Source.SAMPLE
-                            Text(
-                                if (mine) "● 내 기록" else "○ 샘플 기록",
-                                style = ReplayType.small.copy(fontSize = 11.sp),
-                                color = if (mine) c.primary else c.muted,
-                                modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(c.soft)
-                                    .clickable(onClickLabel = "연결과 기록 안내 열기") { nav.navigate(Routes.STATES) { launchSingleTop = true } }
-                                    .padding(horizontal = 10.dp, vertical = 4.dp)
-                                    .semantics { contentDescription = if (mine) "데이터 출처: 내 Samsung Health 기록" else "데이터 출처: 샘플 기록" },
-                            )
-                            IconButton(onClick = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } }) {
-                                Icon(painterResource(R.drawable.ic_settings), contentDescription = "설정", tint = c.muted)
-                            }
+                        IconButton(onClick = { nav.navigate(Routes.SETTINGS) { launchSingleTop = true } }) {
+                            Icon(painterResource(R.drawable.ic_settings), contentDescription = "설정", tint = c.muted)
                         }
+                    }
+                    // 실제 기록을 볼 때는 아무것도 표시하지 않고, 샘플일 때만 알린다.
+                    if (repo.source == Source.SAMPLE && connection != ConnectionState.Checking) {
+                        val byChoice = pref == SourcePref.SAMPLE
+                        Text(
+                            (if (byChoice) "샘플 기록을 보고 있어요" else "Samsung Health 연결 전이라 샘플 기록을 보여 드려요") + " · 바꾸기",
+                            style = ReplayType.small,
+                            color = c.ink,
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)
+                                .clip(RoundedCornerShape(12.dp)).background(c.soft)
+                                .clickable(onClickLabel = "데이터 출처 설정 열기") {
+                                    nav.navigate(if (byChoice) Routes.SETTINGS else Routes.STATES) { launchSingleTop = true }
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                        )
                     }
                     Box(Modifier.weight(1f)) {
                         ReplayNavHost(nav)

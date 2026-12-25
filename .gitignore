@@ -14,3 +14,6 @@
 *.jks
 *.keystore
 build.log
+
+# 모듈별 빌드 결과
+build/

@@ -1,11 +1,7 @@
 package com.hill2play.replayhealth.core.data
 
-import android.content.Context
 import com.hill2play.replayhealth.core.model.Postcard
 import com.hill2play.replayhealth.core.model.Vault
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -46,42 +42,3 @@ object VaultCodec {
     }
 }
 
-/**
- * SharedPreferences에 웹앱과 같은 JSON(v1)으로 저장하는 보관함.
- * 읽기에 실패하면 덮어쓰지 않고, 이후 변경은 화면에만 유지한다(웹앱 동작).
- */
-class SharedPreferencesVaultRepository(context: Context) : VaultRepository {
-    private val prefs = context.getSharedPreferences("replay_vault", Context.MODE_PRIVATE)
-    private val _vault = MutableStateFlow(Vault())
-    override val vault: StateFlow<Vault> = _vault.asStateFlow()
-    private val _storageError = MutableStateFlow<String?>(null)
-    override val storageError: StateFlow<String?> = _storageError.asStateFlow()
-
-    init { reload() }
-
-    override fun reload() {
-        runCatching { VaultCodec.decode(prefs.getString(KEY, null)) }
-            .onSuccess { _vault.value = it; _storageError.value = null }
-            .onFailure { _storageError.value = "기기에 저장된 기록을 읽지 못했어요. 새 메모는 화면에만 유지됩니다." }
-    }
-
-    private fun persist(next: Vault): Boolean {
-        _vault.value = next
-        if (_storageError.value != null) return false
-        val ok = prefs.edit().putString(KEY, VaultCodec.encode(next)).commit()
-        if (!ok) _storageError.value = "기기 저장 공간이 부족하거나 저장이 차단되었어요. 메모는 이 화면에 남아 있습니다."
-        return ok
-    }
-
-    override fun editDraft(date: String, text: String) { persist(_vault.value.withDraft(date, text)) }
-    override fun saveCard(card: Postcard): Boolean = persist(_vault.value.upsert(card))
-    override fun deleteCard(id: String): Boolean = persist(_vault.value.remove(id))
-
-    override fun clear() {
-        prefs.edit().remove(KEY).commit()
-        _storageError.value = null
-        _vault.value = Vault()
-    }
-
-    companion object { const val KEY = "replay-health-web:v1" }
-}

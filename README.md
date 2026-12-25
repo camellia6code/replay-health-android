@@ -41,7 +41,8 @@
 app                      MainActivity, 내비게이션, Hilt 연결(di/AppModule), Samsung Health SDK 구현(health/)
 core:model               Day, Postcard, Vault, 상태 타입, 샘플 데이터
 core:domain              DayStats(계산·문장), RecommendationEngine
-core:data                HealthRepository·HealthSource·VaultRepository 인터페이스, 샘플 저장소, 보관함 JSON
+core:database            Room 데이터베이스 (보관함, 걸음 캐시)
+core:data                HealthRepository·HealthSource·VaultRepository 인터페이스, 샘플 저장소, 걸음 캐시, Room 보관함
 core:designsystem        테마, 공통 컴포넌트, 화면 틀, 엽서 이미지 생성
 feature:home             기억 홈 (A01)
 feature:explore          탐색 (B01)
@@ -63,13 +64,13 @@ feature:settings         설정, 개발자 옵션 (정보 > 버전 7번 탭)
 | `lib/health.ts` 계산 | `core:domain` `DayStats.kt`, `RecommendationEngine` |
 | `lib/health.ts` 샘플 | `core:model` `SampleData.kt`, `core:data` `SampleHealthRepository.kt` |
 | (없음) | `app` `health/SamsungHealth.kt`, `SamsungHealthSource.kt` — 연결·권한·시간별/일별 집계·진단 |
-| `lib/storage.ts` | `core:data` `Vault.kt` (같은 JSON v1, SharedPreferences) |
+| `lib/storage.ts` | `core:data` `RoomVaultRepository.kt` (Room. 이전 버전의 JSON v1은 첫 실행 때 옮김, 형식은 `Vault.kt`) |
 | `lib/export-postcard.ts` | `core:designsystem` `PostcardImage.kt` (1080px PNG → 갤러리 `Pictures/ReplayHealth`, 공유) |
 | `tests/health.test.ts` | `core:domain` `WebParityTest.kt`, `core:data` `VaultCodecTest.kt` |
 
 ## 현재 범위와 남은 일
 
-- P1 1차 완료: 멀티모듈 분리, 화면별 ViewModel, Hilt. 다음은 Room(보관함·일별 걸음 캐시)과 CI입니다.
+- P1 완료: 멀티모듈 분리, 화면별 ViewModel, Hilt, Room(보관함 + 지난 날짜 걸음 캐시). 다음은 CI입니다.
 - 폰트는 시스템 산세리프/세리프를 씁니다(Noto Sans KR·Roboto Serif 번들은 이후).
 - **S1~S4 확인 완료** ([docs/sdk-spike.md](docs/sdk-spike.md)): 하루 중 빈 시간은 0보, 하루 전체가 비면 기록 없음. 거리는 미터 단위, 시간별 합계는 Samsung Health 앱과 일치, 3년치 일별 조회 약 1초.
 

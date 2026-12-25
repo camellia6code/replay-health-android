@@ -2,7 +2,9 @@ package com.hill2play.replayhealth.health
 
 import android.app.Activity
 import android.content.Context
+import com.hill2play.replayhealth.core.data.CachedHealthRepository
 import com.hill2play.replayhealth.core.data.HealthRepository
+import com.hill2play.replayhealth.core.database.HealthCacheDao
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.data.SampleHealthRepository
 import com.hill2play.replayhealth.core.model.ConnectionState
@@ -26,11 +28,15 @@ import javax.inject.Singleton
 @Singleton
 class SamsungHealthSource @Inject constructor(
     @ApplicationContext context: Context,
+    private val cacheDao: HealthCacheDao,
 ) : HealthSource {
     private val prefs = context.getSharedPreferences("replay_settings", Context.MODE_PRIVATE)
     private val connector = SamsungHealthConnection(context)
     private val sample = SampleHealthRepository()
     private var samsung: SamsungHealthRepository? = null
+
+    /** 화면에 주는 실데이터 저장소: Samsung Health + Room 캐시(지난 날짜). */
+    private var cached: HealthRepository? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private val _sourcePref = MutableStateFlow(
@@ -87,8 +93,12 @@ class SamsungHealthSource @Inject constructor(
 
     private fun updateRepository() {
         val connected = _connection.value == ConnectionState.Connected
-        if (connected && samsung == null) samsung = SamsungHealthRepository(connector.store)
-        val next = if (connected && _sourcePref.value == SourcePref.AUTO) samsung!! else sample
+        if (connected && samsung == null) {
+            samsung = SamsungHealthRepository(connector.store).also {
+                cached = CachedHealthRepository(it, cacheDao, SdkLog::i)
+            }
+        }
+        val next = if (connected && _sourcePref.value == SourcePref.AUTO) cached!! else sample
         // 같은 저장소면 그대로 둬서 화면이 다시 읽지 않게 한다 (onResume마다 refresh 하므로)
         if (_repository.value !== next) {
             _repository.value = next

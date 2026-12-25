@@ -26,6 +26,7 @@ rootProject.name = "ReplayHealth"
 include(":app")
 include(":core:model")
 include(":core:domain")
+include(":core:database")
 include(":core:data")
 include(":core:designsystem")
 include(":feature:home")

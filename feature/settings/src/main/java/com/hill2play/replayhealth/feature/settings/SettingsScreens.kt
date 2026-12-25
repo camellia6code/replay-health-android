@@ -15,6 +15,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -28,7 +29,13 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import com.hill2play.replayhealth.core.data.AppSettings
+import com.hill2play.replayhealth.core.data.CacheMaintenance
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.data.VaultRepository
 import com.hill2play.replayhealth.core.designsystem.LocalNotify
@@ -46,6 +53,7 @@ class SettingsViewModel @Inject constructor(
     private val health: HealthSource,
     private val vaultRepo: VaultRepository,
     private val settings: AppSettings,
+    private val cache: CacheMaintenance,
 ) : ViewModel() {
     val connection = health.connection
     val repository = health.repository
@@ -57,6 +65,21 @@ class SettingsViewModel @Inject constructor(
     fun enableDeveloperMode() = settings.setDeveloperMode(true)
     fun disableDeveloperMode() = settings.setDeveloperMode(false)
     fun clearLocalData() = vaultRepo.clear()
+
+    private val _cacheSummary = MutableStateFlow("확인 중…")
+    val cacheSummary: StateFlow<String> = _cacheSummary.asStateFlow()
+
+    fun refreshCacheSummary() {
+        viewModelScope.launch { _cacheSummary.value = runCatching { cache.summary() }.getOrElse { "확인 실패: ${it.message}" } }
+    }
+
+    fun clearCache(done: () -> Unit) {
+        viewModelScope.launch {
+            runCatching { cache.clear() }
+            refreshCacheSummary()
+            done()
+        }
+    }
 }
 
 /** 버전을 몇 번 눌러야 개발자 옵션이 켜지는지 (안드로이드 설정과 같은 7번). */
@@ -110,7 +133,7 @@ fun SettingsScreen(
 
         if (developer) {
             Section("개발자")
-            SettingsRow("개발자 옵션", "SDK 진단, 데이터 보유 현황", onDeveloper)
+            SettingsRow("개발자 옵션", "SDK 진단, 데이터 보유 현황, 걸음 캐시", onDeveloper)
         }
     }
 
@@ -154,12 +177,19 @@ fun DeveloperOptionsScreen(onBack: () -> Unit, onDiagnostics: () -> Unit, onInve
     val notify = LocalNotify.current
     val connected = connection == ConnectionState.Connected
     val needs = if (connected) null else "Samsung Health 연결이 필요해요"
+    val cacheSummary by vm.cacheSummary.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.refreshCacheSummary() }
 
     ScreenFrame("개발자 옵션", eyebrow = "DEVELOPER", onBack = onBack) {
         Section("Samsung Health Data SDK")
         SettingsRow("SDK 진단", needs ?: "하루 단위 조회: 시간별 버킷, 일별 합계, 거리 원본값, 3년치 조회 시간", onDiagnostics)
         SettingsRow("데이터 보유 현황", needs ?: "SDK가 제공하는 25종 중 내 기록에 있는 종류", onInventory)
         Small("SDK 호출 기록은 PC에서 adb logcat -s RH-SDK 로 볼 수 있어요 (디버그 빌드).", Modifier.padding(horizontal = 4.dp))
+
+        Section("걸음 캐시 (Room)")
+        SettingsRow("캐시 비우기", "저장된 캐시: $cacheSummary · 오늘·어제는 저장하지 않아요", {
+            vm.clearCache { notify("걸음 캐시를 비웠어요. 다음 조회부터 Samsung Health에서 다시 읽어요.") }
+        })
 
         Section("")
         SettingsRow("개발자 옵션 끄기", "설정 > 버전을 7번 누르면 다시 켤 수 있어요", {

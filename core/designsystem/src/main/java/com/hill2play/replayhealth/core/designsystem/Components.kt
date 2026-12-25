@@ -283,7 +283,7 @@ fun MonthCalendar(month: YearMonth, recorded: Set<LocalDate>, selected: LocalDat
                                 if (date != null) {
                                     contentDescription = DayStats.dateLabel(date)
                                     stateDescription = if (has) "기록 있음" else "기록 없음"
-                                    selected = active
+                                    this.selected = active // 매개변수 selected(선택한 날짜)와 구분
                                     if (has) {
                                         role = Role.Button
                                         onClick(label = "이날 보기") { onSelect(date); true }

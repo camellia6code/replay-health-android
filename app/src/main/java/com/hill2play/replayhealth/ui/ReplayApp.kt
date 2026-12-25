@@ -33,7 +33,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -191,12 +194,13 @@ private fun BottomNav(route: String, onGo: (String) -> Unit) {
         Triple("엽서", Routes.VAULT, route == Routes.VAULT || route == Routes.POSTCARD),
     )
     Column(Modifier.fillMaxWidth().background(c.bg).padding(horizontal = 24.dp, vertical = 8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // 화면 읽기: "기억, 탭, 선택됨"
+        Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items.forEach { (label, target, current) ->
                 Box(
                     Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(16.dp))
                         .background(if (current) c.soft else c.bg)
-                        .clickable { onGo(target) },
+                        .selectable(selected = current, role = Role.Tab) { onGo(target) },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(label, style = ReplayType.label.copy(fontWeight = FontWeight.Normal), color = if (current) c.primary else c.muted)

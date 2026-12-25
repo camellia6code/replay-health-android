@@ -81,6 +81,7 @@ dependencies {
 
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.compose.ui.test.junit4.accessibility)
     androidTestImplementation(libs.androidx.test.runner)
     // Compose 테스트가 끌어오는 옛 Espresso(3.5.x)는 Android 16에서 사라진 InputManager.getInstance()를 찾다 실패한다.
     androidTestImplementation(libs.androidx.test.espresso.core)

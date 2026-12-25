@@ -3,6 +3,7 @@ package com.hill2play.replayhealth
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.accessibility.enableAccessibilityChecks
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -20,7 +21,7 @@ import org.junit.Test
 import javax.inject.Inject
 
 /**
- * 웹앱의 두 흐름과 "이전" 규칙을 샘플 데이터(기준일 2026-09-06)로 확인한다.
+ * 웹앱의 두 흐름과 "이전" 규칙을 샘플 데이터(기준일 2026-09-06)로 확인한다. 누를 때마다 접근성 검사도 한다.
  * 실행: scripts/uitest.sh (앱을 지우지 않고 덮어 설치한 뒤 실행)
  */
 @OptIn(ExperimentalTestApi::class)
@@ -31,7 +32,11 @@ class FlowTest {
 
     @Inject lateinit var vault: VaultRepository
 
-    @Before fun setUp() = hilt.inject()
+    @Before fun setUp() {
+        hilt.inject()
+        // 누를 때마다 접근성 자동 검사(터치 영역, 글자 대비, 설명 누락 등). Android 14 이상에서만 동작.
+        compose.enableAccessibilityChecks()
+    }
 
     private fun waitFor(text: String) = compose.waitUntilAtLeastOneExists(hasText(text), 10_000)
 

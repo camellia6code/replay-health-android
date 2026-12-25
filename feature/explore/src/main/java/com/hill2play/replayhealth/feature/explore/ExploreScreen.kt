@@ -1,7 +1,9 @@
 package com.hill2play.replayhealth.feature.explore
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -120,12 +122,13 @@ fun ExploreScreen(onChange: (YearMonth, LocalDate?) -> Unit, onDetail: (LocalDat
             if (!s.canGoNext) Small("다음", Modifier.padding(8.dp), c.muted.copy(alpha = 0.4f))
             else TextLink("다음", { onChange(s.month.plusMonths(1), null) }, label = "다음 달")
         }
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.soft).padding(4.dp)) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.soft).padding(4.dp).selectableGroup()) {
             listOf("그래프" to false, "달력" to true).forEach { (label, cal) ->
                 val on = asCalendar == cal
                 Box(
                     Modifier.weight(1f).heightIn(min = 44.dp).clip(RoundedCornerShape(10.dp))
-                        .background(if (on) c.raised else c.soft).clickable { asCalendar = cal },
+                        .background(if (on) c.raised else c.soft)
+                        .selectable(selected = on, role = Role.Tab) { asCalendar = cal },
                     contentAlignment = Alignment.Center,
                 ) { Text(label, style = ReplayType.label.copy(fontWeight = null), color = if (on) c.ink else c.muted) }
             }
@@ -147,7 +150,13 @@ fun ExploreScreen(onChange: (YearMonth, LocalDate?) -> Unit, onDetail: (LocalDat
                         selected = chosen?.let { dates.indexOf(it.date) },
                         missingAsEmpty = true,
                         onSelect = { i -> if (dates[i] in byDate) onChange(s.month, dates[i]) },
-                        description = "${s.month.monthValue}월 일별 걸음수",
+                        description = buildString {
+                            append("${s.month.monthValue}월 일별 걸음 그래프. 기록 있는 날 ${t.value.size}일")
+                            t.value.maxByOrNull { it.steps }?.let { top ->
+                                append(", 가장 많이 걸은 날 ${top.date.dayOfMonth}일 ${DayStats.number(top.steps)}보")
+                            }
+                            append(". 날짜는 달력 보기에서 고를 수 있어요.")
+                        },
                     )
                     Axis(listOf("1일", "15일", "${s.month.lengthOfMonth()}일"))
                 }

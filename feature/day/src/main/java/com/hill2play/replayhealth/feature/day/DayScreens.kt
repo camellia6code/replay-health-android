@@ -16,6 +16,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -120,7 +121,8 @@ fun ReplayScreen(
                     selected = hour,
                     dimAfterSelected = mode == FlowMode.A,
                     onSelect = { playing = false; hour = it },
-                    description = "시간별 걸음수",
+                    description = DayStats.peak(v.hours)?.let { "시간별 걸음 그래프. 가장 활발했던 시간 ${it.hour}시 ${DayStats.number(it.steps)}보. 아래 시간 선택으로 한 시간씩 들을 수 있어요." }
+                        ?: "시간별 걸음 그래프. 기록이 없어요.",
                 )
                 Axis(listOf("00시", "06시", "12시", "18시", "24시"))
                 Small("시간 선택 · ${hour}시", Modifier.padding(top = 12.dp))
@@ -129,7 +131,11 @@ fun ReplayScreen(
                     onValueChange = { playing = false; hour = it.toInt() },
                     valueRange = 0f..23f,
                     steps = 22,
-                    modifier = Modifier.semantics { contentDescription = "시간 선택" },
+                    modifier = Modifier.semantics {
+                        contentDescription = "시간 선택"
+                        // 움직일 때마다 "14시, 2,060보"처럼 읽는다.
+                        stateDescription = "${hour}시, " + (v.hours[hour]?.let { "${DayStats.number(it)}보" } ?: "기록 없음")
+                    },
                     colors = SliderDefaults.colors(thumbColor = c.primary, activeTrackColor = c.primary, inactiveTrackColor = c.soft),
                 )
                 val value = v.hours[hour]

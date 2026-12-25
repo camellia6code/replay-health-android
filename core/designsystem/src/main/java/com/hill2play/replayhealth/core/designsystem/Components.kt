@@ -35,7 +35,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
@@ -55,7 +61,7 @@ fun ReplayButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifie
             .heightIn(min = 48.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(if (secondary) c.soft else c.primary)
-            .clickable(enabled = enabled, onClick = onClick)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center,
     ) {
@@ -135,7 +141,9 @@ fun Metric(steps: Int) {
 fun PostcardView(card: Postcard) {
     val c = LocalReplayColors.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.paper).padding(20.dp),
+        // 화면 읽기: 엽서 한 장을 한 번에 읽는다.
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(c.paper).padding(20.dp)
+            .semantics(mergeDescendants = true) {},
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text("A day worth keeping.", style = ReplayType.editorial, color = c.paperInk)
@@ -269,8 +277,19 @@ fun MonthCalendar(month: YearMonth, recorded: Set<LocalDate>, selected: LocalDat
                             .padding(1.dp)
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (active) c.primary else Color.Transparent)
-                            .then(if (has) Modifier.clickable { onSelect(date!!) } else Modifier)
-                            .semantics { contentDescription = date?.let { "$it ${if (has) "기록 보기" else "기록 없음"}" } ?: "" },
+                            .then(if (has) Modifier.clickable(role = Role.Button) { onSelect(date!!) } else Modifier)
+                            // 화면 읽기: "2025년 12월 25일 목요일, 기록 있음, 선택됨". 빈칸은 건너뛴다.
+                            .clearAndSetSemantics {
+                                if (date != null) {
+                                    contentDescription = DayStats.dateLabel(date)
+                                    stateDescription = if (has) "기록 있음" else "기록 없음"
+                                    selected = active
+                                    if (has) {
+                                        role = Role.Button
+                                        onClick(label = "이날 보기") { onSelect(date); true }
+                                    }
+                                }
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         if (date != null) {

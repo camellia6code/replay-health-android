@@ -8,7 +8,7 @@
 
 ## 준비
 
-1. Samsung Health Data SDK 1.1.0의 `samsung-health-data-api-1.1.0.aar`을 `app/libs/`에 복사합니다.
+1. Samsung Health Data SDK 1.1.0의 `samsung-health-data-api-1.1.0.aar`을 `app/libs/`에 복사합니다. 이 SDK는 재배포할 수 없어 이 저장소에 없고, 비공개 저장소 `hill2play-pantry`에 있습니다. 옆에 클론해 두었다면 `bash scripts/fetch-sdk.sh`로 복사됩니다.
    SDK는 Samsung 배포물이라 이 저장소에는 올리지 않습니다(`.gitignore`).
 2. Android Studio에서 이 폴더를 열고 Gradle Sync 후 `app`을 실행합니다.
 
@@ -70,7 +70,8 @@ feature:settings         설정, 개발자 옵션 (정보 > 버전 7번 탭)
 
 ## 현재 범위와 남은 일
 
-- P1 완료: 멀티모듈 분리, 화면별 ViewModel, Hilt, Room(보관함 + 지난 날짜 걸음 캐시). 다음은 CI입니다.
+- P1 완료: 멀티모듈 분리, 화면별 ViewModel, Hilt, Room(보관함 + 지난 날짜 걸음 캐시), CI(GitHub Actions).
+- CI(`.github/workflows/ci.yml`): push·PR마다 전체 빌드와 모든 모듈 단위 테스트. SDK는 `hill2play-pantry`에서 읽기 전용 배포 키(`SDK_DEPLOY_KEY`)로 받고, SDK가 들어간 APK는 결과물로 올리지 않습니다.
 - 폰트는 시스템 산세리프/세리프를 씁니다(Noto Sans KR·Roboto Serif 번들은 이후).
 - **S1~S4 확인 완료** ([docs/sdk-spike.md](docs/sdk-spike.md)): 하루 중 빈 시간은 0보, 하루 전체가 비면 기록 없음. 거리는 미터 단위, 시간별 합계는 Samsung Health 앱과 일치, 3년치 일별 조회 약 1초.
 

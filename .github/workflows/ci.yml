@@ -1,0 +1,70 @@
+# push·PR마다 전체 빌드(앱 포함)와 모든 모듈의 단위 테스트를 돌린다.
+#
+# Samsung Health Data SDK(.aar)는 라이선스상 재배포할 수 없어 이 공개 저장소에 없다.
+# 비공개 저장소 camellia6code/hill2play-pantry 에서 읽기 전용 배포 키(SDK_DEPLOY_KEY)로 받아 온다.
+# SDK가 APK에 들어가므로 APK는 결과물로 올리지 않는다. 테스트 보고서만 남긴다.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  SDK_PATH: samsung-health/data-sdk/1.1.0/samsung-health-data-api-1.1.0.aar
+  SDK_SHA256: f5d3d83cf00b97d0bb1b1db4da076e861eb1c3e6e704d89a34e68909d2f38654
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Fetch Samsung Health Data SDK (private pantry)
+        uses: actions/checkout@v7
+        with:
+          repository: camellia6code/hill2play-pantry
+          ssh-key: ${{ secrets.SDK_DEPLOY_KEY }}
+          path: .pantry
+          persist-credentials: false
+          sparse-checkout: samsung-health/data-sdk
+
+      - name: Place SDK in app/libs
+        run: |
+          echo "$SDK_SHA256  .pantry/$SDK_PATH" | sha256sum --check
+          mkdir -p app/libs
+          cp ".pantry/$SDK_PATH" app/libs/
+          rm -rf .pantry
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build and unit test
+        run: ./gradlew --no-configuration-cache assembleDebug testDebugUnitTest
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: |
+            **/build/reports/tests/
+            **/build/test-results/
+          retention-days: 14
+          if-no-files-found: ignore

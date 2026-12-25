@@ -23,6 +23,9 @@ interface HealthSource {
     val connection: StateFlow<ConnectionState>
     val sourcePref: StateFlow<SourcePref>
 
+    /** 한 번이라도 Samsung Health 연결에 성공했는지. 쓰던 연결이 끊긴 것과 처음부터 연결하지 않은 것을 구분한다. */
+    val everConnected: StateFlow<Boolean>
+
     fun refresh()
     fun connect(activity: Activity)
     fun resolve(activity: Activity): Boolean

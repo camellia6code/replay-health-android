@@ -43,6 +43,7 @@ class FakeHealthSource : HealthSource {
     override val repository: StateFlow<HealthRepository> = MutableStateFlow(SampleHealthRepository())
     override val connection: StateFlow<ConnectionState> = MutableStateFlow(ConnectionState.NeedPermission)
     override val sourcePref = MutableStateFlow(SourcePref.AUTO)
+    override val everConnected = MutableStateFlow(false)
     override fun refresh() = Unit
     override fun connect(activity: Activity) = Unit
     override fun resolve(activity: Activity) = false

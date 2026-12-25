@@ -44,6 +44,9 @@ class SamsungHealthSource @Inject constructor(
     )
     override val sourcePref: StateFlow<SourcePref> = _sourcePref.asStateFlow()
 
+    private val _everConnected = MutableStateFlow(prefs.getBoolean("ever_connected", false))
+    override val everConnected: StateFlow<Boolean> = _everConnected.asStateFlow()
+
     private val _connection = MutableStateFlow<ConnectionState>(ConnectionState.Checking)
     override val connection: StateFlow<ConnectionState> = _connection.asStateFlow()
 
@@ -93,6 +96,10 @@ class SamsungHealthSource @Inject constructor(
 
     private fun updateRepository() {
         val connected = _connection.value == ConnectionState.Connected
+        if (connected && !_everConnected.value) {
+            _everConnected.value = true
+            prefs.edit().putBoolean("ever_connected", true).apply()
+        }
         if (connected && samsung == null) {
             samsung = SamsungHealthRepository(connector.store).also {
                 cached = CachedHealthRepository(it, cacheDao, SdkLog::i)

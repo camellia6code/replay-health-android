@@ -76,6 +76,26 @@ data class ReplayColors(
 
 val LocalReplayColors = staticCompositionLocalOf { ReplayColors.A }
 
+/**
+ * 경고(정상으로 쓸 수 없는 상태) 색. 앱의 초록·파랑 테마와 확실히 구분되는 호박색.
+ * 대비: 글자 10:1 이상, 버튼 글자 9:1 이상, 테두리는 화면 배경 대비 3.5:1(밝게)·8.4:1(어둡게).
+ */
+@Immutable
+data class WarningColors(val bg: Color, val ink: Color, val border: Color, val button: Color, val onButton: Color) {
+    companion object {
+        val Light = WarningColors(
+            bg = Color(0xFFFFF0CC), ink = Color(0xFF4A3200), border = Color(0xFFB87700),
+            button = Color(0xFF5C3D00), onButton = Color(0xFFFFF4D6),
+        )
+        val Dark = WarningColors(
+            bg = Color(0xFF3A2C0C), ink = Color(0xFFFFE2A8), border = Color(0xFFE8A72A),
+            button = Color(0xFFFFD27A), onButton = Color(0xFF2E2100),
+        )
+    }
+}
+
+val ReplayColors.warning: WarningColors get() = if (isDark) WarningColors.Dark else WarningColors.Light
+
 /** 시스템 "애니메이션 제거"가 켜져 있으면 true. 화면 전환 같은 꾸밈 애니메이션을 끈다. */
 val LocalReduceMotion = staticCompositionLocalOf { false }
 

@@ -1,6 +1,17 @@
 package com.hill2play.replayhealth.ui
 
 import androidx.compose.foundation.background
+import com.hill2play.replayhealth.core.designsystem.warning
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.border
+import android.app.Activity
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -123,20 +134,36 @@ fun ReplayApp(health: HealthSource, settings: AppSettings, dark: Boolean) {
     val repo by health.repository.collectAsStateWithLifecycle()
     val pref by health.sourcePref.collectAsStateWithLifecycle()
     val connection by health.connection.collectAsStateWithLifecycle()
+    val everConnected by health.everConnected.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val notify: (String) -> Unit = { msg -> scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
+
+    // 쓰는 중에 연결이 끊겨 샘플로 바뀌면, 숫자가 갑자기 달라진 이유를 한 번 알린다.
+    var sawConnected by remember { mutableStateOf(false) }
+    LaunchedEffect(connection) {
+        if (connection == ConnectionState.Connected) sawConnected = true
+        else if (sawConnected && connection != ConnectionState.Checking && pref == SourcePref.AUTO) {
+            sawConnected = false
+            notify("내 기록을 불러올 수 없어 샘플로 바꿨어요.")
+        }
+    }
 
     ReplayTheme(mode, dark) {
         val c = LocalReplayColors.current
         CompositionLocalProvider(LocalNotify provides notify) {
             Box(Modifier.fillMaxSize().background(c.bg)) {
                 // 큰 화면(펼친 Fold, 태블릿, 가로)에서는 본문 폭을 제한하고 가운데 둔다. 막대·엽서가 늘어지지 않게.
+                val onboarding = route == Routes.ONBOARDING
+                // 쓰던 연결이 끊김: 사용자가 샘플을 고른 게 아닌데 내 기록을 읽을 수 없는 상태 → 경고(테두리 + 배너)
+                val broken = !onboarding && everConnected && pref == SourcePref.AUTO &&
+                    connection != ConnectionState.Connected && connection != ConnectionState.Checking
                 Column(
                     Modifier.align(Alignment.TopCenter).widthIn(max = MAX_CONTENT_WIDTH).fillMaxSize()
-                        .statusBarsPadding().navigationBarsPadding().imePadding(),
+                        .statusBarsPadding().navigationBarsPadding().imePadding()
+                        // 상태바·내비게이션 바는 빼고 앱 화면에만 두른다(시스템의 가장자리 표시와 구분).
+                        .then(if (broken) Modifier.border(4.dp, c.warning.border, RoundedCornerShape(12.dp)) else Modifier),
                 ) {
-                    val onboarding = route == Routes.ONBOARDING
                     if (!onboarding) Row(
                         Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -152,21 +179,18 @@ fun ReplayApp(health: HealthSource, settings: AppSettings, dark: Boolean) {
                             Icon(painterResource(R.drawable.ic_settings), contentDescription = "설정", tint = c.muted)
                         }
                     }
-                    // 실제 기록을 볼 때는 아무것도 표시하지 않고, 샘플일 때만 알린다.
-                    if (!onboarding && repo.source == Source.SAMPLE && connection != ConnectionState.Checking) {
+                    if (broken) {
+                        ConnectionWarning(connection, health, onDetails = { nav.navigate(Routes.STATES) { launchSingleTop = true } })
+                    } else if (!onboarding && repo.source == Source.SAMPLE && connection != ConnectionState.Checking) {
+                        // 차분한 안내: 샘플을 직접 골랐거나, 아직 한 번도 연결하지 않은 경우
                         val byChoice = pref == SourcePref.SAMPLE
                         Text(
-                            when {
-                                byChoice -> "샘플 기록을 보고 있어요"
-                                connection is ConnectionState.NeedPermission -> "Samsung Health 읽기 권한이 없어 샘플 기록을 보여 드려요"
-                                connection is ConnectionState.PlatformIssue -> "Samsung Health를 쓸 수 없어 샘플 기록을 보여 드려요"
-                                else -> "Samsung Health를 확인하지 못해 샘플 기록을 보여 드려요"
-                            } + " · 바꾸기",
+                            if (byChoice) "샘플 기록을 보고 있어요 · 바꾸기" else "Samsung Health를 연결하면 내 기록을 볼 수 있어요 · 연결하기",
                             style = ReplayType.small,
                             color = c.ink,
                             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 4.dp)
                                 .clip(RoundedCornerShape(12.dp)).background(c.soft)
-                                .clickable(onClickLabel = "데이터 출처 설정 열기") {
+                                .clickable(onClickLabel = if (byChoice) "데이터 출처 설정 열기" else "연결과 기록 안내 열기") {
                                     nav.navigate(if (byChoice) Routes.SETTINGS else Routes.STATES) { launchSingleTop = true }
                                 }
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -224,6 +248,48 @@ private fun BottomNav(route: String, onGo: (String) -> Unit) {
  * 각 화면의 ViewModel은 Hilt가 만들고, 경로 인자(date·mode·skip 등)는 SavedStateHandle로 받는다.
  * 여기서는 경로 정의와 화면 간 이동만 맡는다.
  */
+/**
+ * 경고 배너: 쓰던 Samsung Health 연결이 끊겼을 때. 닫을 수 없고, 버튼이 상황에 맞는 조치를 바로 실행한다.
+ * 나타나면 화면 읽기가 바로 읽는다(liveRegion).
+ */
+@Composable
+private fun ConnectionWarning(state: ConnectionState, health: HealthSource, onDetails: () -> Unit) {
+    val w = LocalReplayColors.current.warning
+    val activity = LocalContext.current as? Activity
+    val (title, action, run) = when (state) {
+        ConnectionState.NeedPermission -> Triple(
+            "Samsung Health 읽기 권한이 꺼져 있어요", "권한 다시 허용", { activity?.let(health::connect); Unit },
+        )
+        is ConnectionState.PlatformIssue -> Triple(
+            "Samsung Health를 쓸 수 없어요",
+            if (state.resolvable) "해결하기" else "다시 확인",
+            { if (state.resolvable) activity?.let { health.resolve(it) } else health.refresh(); Unit },
+        )
+        else -> Triple("Samsung Health를 확인하지 못했어요", "다시 확인", { health.refresh() })
+    }
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+            .clip(RoundedCornerShape(14.dp)).background(w.bg).padding(horizontal = 16.dp, vertical = 12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite },
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("⚠  $title", style = ReplayType.label, color = w.ink)
+        Text("지금은 내 기록 대신 샘플을 보여 드려요.", style = ReplayType.small, color = w.ink)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).background(w.button)
+                    .clickable(role = Role.Button, onClick = run).padding(horizontal = 16.dp),
+                contentAlignment = Alignment.Center,
+            ) { Text(action, style = ReplayType.label, color = w.onButton) }
+            Text(
+                "자세히", style = ReplayType.label.copy(textDecoration = TextDecoration.Underline), color = w.ink,
+                modifier = Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onDetails)
+                    .padding(horizontal = 8.dp, vertical = 13.dp),
+            )
+        }
+    }
+}
+
 /** 큰 화면에서 본문 최대 폭. 휴대폰 세로(약 360~450dp)에서는 영향 없음. */
 private val MAX_CONTENT_WIDTH = 640.dp
 

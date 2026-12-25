@@ -30,6 +30,12 @@ interface HealthSource {
 
     /** P0 스파이크 진단 보고서. Samsung Health에 연결되어 있지 않으면 null. */
     suspend fun diagnose(date: LocalDate): String?
+
+    /** 개발용: SDK가 제공하는 모든 데이터 종류의 읽기 권한을 요청한다. 허용된 종류 수, 연결 전이면 null. */
+    suspend fun requestAllReadPermissions(activity: Activity): Int?
+
+    /** 개발용: 데이터 종류별 보유 현황 보고서. Samsung Health에 연결되어 있지 않으면 null. */
+    suspend fun inventory(): String?
 }
 
 /** 메모 초안과 엽서 보관함 (웹앱 Vault). */

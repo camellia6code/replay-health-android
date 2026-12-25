@@ -69,6 +69,22 @@ class SamsungHealthSource @Inject constructor(
 
     override suspend fun diagnose(date: LocalDate): String? = samsung?.diagnose(date)
 
+    override suspend fun requestAllReadPermissions(activity: Activity): Int? {
+        if (_connection.value != ConnectionState.Connected) return null
+        val granted = SdkLog.call("HealthDataStore.requestPermissions(전체 ${HealthInventory.permissions.size}종)", { s: Set<*> -> "허용 ${s.size}" }) {
+            HealthInventory(connector.store).requestAll(activity)
+        }
+        return granted.size
+    }
+
+    override suspend fun inventory(): String? {
+        if (_connection.value != ConnectionState.Connected) return null
+        val inv = HealthInventory(connector.store)
+        var rows: List<HealthInventory.Row>
+        val ms = kotlin.system.measureTimeMillis { rows = inv.run() }
+        return HealthInventory.report(rows, ms)
+    }
+
     private fun updateRepository() {
         val connected = _connection.value == ConnectionState.Connected
         if (connected && samsung == null) samsung = SamsungHealthRepository(connector.store)

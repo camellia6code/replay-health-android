@@ -67,6 +67,8 @@ class StatesViewModel @Inject constructor(
 class DiagnosticsViewModel @Inject constructor(private val health: HealthSource) : ViewModel() {
     val connectionState = health.connection
     suspend fun diagnose(date: LocalDate): String? = health.diagnose(date)
+    suspend fun requestAll(activity: Activity): Int? = health.requestAllReadPermissions(activity)
+    suspend fun inventory(): String? = health.inventory()
 }
 
 // ---------------------------------------------------------------- 연결과 기록 안내 (/states)
@@ -142,6 +144,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var report by rememberSaveable { mutableStateOf("") }
     var running by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val activity = context as? Activity
 
     ScreenFrame("SDK 진단", onBack = onBack) {
         Small("P0 스파이크용. S1(누락 vs 0보), S2(3년치 조회 시간), S3(거리 단위), S4(앱 화면과 합계 비교)를 확인합니다.")
@@ -164,13 +167,31 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                 running = false
             }
         }, enabled = !running)
+
+        Small("데이터 보유 현황: SDK가 제공하는 25종 중 내 Samsung Health에 있는 종류를 확인합니다. 권한을 준 종류만 조회할 수 있어요.", Modifier.padding(top = 16.dp))
+        ReplayButton("① 전체 읽기 권한 요청 (25종)", {
+            val act = activity ?: return@ReplayButton
+            running = true
+            scope.launch {
+                report = runCatching { vm.requestAll(act)?.let { "읽기 권한 ${it}종 허용됨. ② 보유 현황 조회를 눌러 주세요." } ?: "Samsung Health에 연결되어 있지 않아요." }
+                    .getOrElse { "권한 요청 오류: ${it.message}" }
+                running = false
+            }
+        }, secondary = true, enabled = !running)
+        ReplayButton(if (running) "확인 중…" else "② 보유 현황 조회", {
+            running = true
+            scope.launch {
+                report = runCatching { vm.inventory() ?: "Samsung Health에 연결되어 있지 않아요." }.getOrElse { "오류: ${it.message}" }
+                running = false
+            }
+        }, enabled = !running)
         if (report.isNotEmpty()) {
             Text(
                 report,
                 fontFamily = FontFamily.Monospace, fontSize = 12.sp, lineHeight = 18.sp, color = c.ink,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(c.soft).padding(12.dp),
             )
-            ReplayButton("결과 공유 (docs/sdk-spike.md 기록용)", {
+            ReplayButton("결과 공유", {
                 context.startActivity(
                     Intent.createChooser(
                         Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, report), "진단 결과",

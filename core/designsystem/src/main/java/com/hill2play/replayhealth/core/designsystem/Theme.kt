@@ -80,7 +80,7 @@ val LocalReduceMotion = staticCompositionLocalOf { false }
 // ---------------------------------------------------------------- 글꼴
 
 /**
- * 웹앱과 같은 Noto Sans KR(400·500·700)과 Roboto Serif(400).
+ * 웹앱과 같은 Noto Sans KR(400·500·700)과 Roboto Serif(400), 한글 세리프는 Noto Serif KR.
  * 한글 글꼴은 수 MB라 앱에 넣지 않고 Google Play 서비스의 글꼴 다운로드를 쓴다(기기에 한 번 받아 앱끼리 공유).
  * 받기 전이나 받을 수 없으면 시스템 글꼴로 보인다.
  */
@@ -98,7 +98,15 @@ val NotoSansKr = FontFamily(
     Font(notoSansKr, fontProvider, FontWeight.Bold),
 )
 
+/** 영문 세리프 (엽서 제목 "A day worth keeping."). 한글 글자가 없다. */
 val RobotoSerif = FontFamily(Font(GoogleFont("Roboto Serif"), fontProvider, FontWeight.Normal))
+
+/**
+ * 한글 세리프 ("기록은 숫자로, 기억은 나의 언어로."). 웹앱 CSS는 Roboto Serif → serif 순서라
+ * 한글은 브라우저의 세리프 글꼴로 그려진다. Roboto Serif에는 한글이 없어 Android에서는 고딕으로 떨어지므로
+ * 같은 인상을 주는 Noto Serif KR을 쓴다.
+ */
+val NotoSerifKr = FontFamily(Font(GoogleFont("Noto Serif KR"), fontProvider, FontWeight.Normal))
 
 /** 웹앱 글자 크기. */
 object ReplayType {
@@ -110,7 +118,7 @@ object ReplayType {
     val eyebrow = TextStyle(fontFamily = NotoSansKr, fontSize = 10.sp, letterSpacing = 1.4.sp)
     val metric = TextStyle(fontFamily = NotoSansKr, fontSize = 38.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
     val editorial = TextStyle(fontFamily = RobotoSerif, fontSize = 27.sp, lineHeight = 36.sp)
-    val serifNote = TextStyle(fontFamily = RobotoSerif, fontSize = 18.sp, lineHeight = 28.sp)
+    val serifNote = TextStyle(fontFamily = NotoSerifKr, fontSize = 18.sp, lineHeight = 28.sp)
 }
 
 /** Material 기본 글자(대화상자·Snackbar 등)도 같은 글꼴로. */

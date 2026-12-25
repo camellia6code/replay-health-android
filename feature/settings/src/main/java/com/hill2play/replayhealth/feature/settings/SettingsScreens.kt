@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.CacheMaintenance
 import com.hill2play.replayhealth.core.data.HealthSource
+import com.hill2play.replayhealth.core.data.ThemeMode
 import com.hill2play.replayhealth.core.data.VaultRepository
 import com.hill2play.replayhealth.core.designsystem.LocalNotify
 import com.hill2play.replayhealth.core.designsystem.LocalReplayColors
@@ -62,6 +63,8 @@ class SettingsViewModel @Inject constructor(
     val developerMode = settings.developerMode
 
     fun setSourcePref(pref: SourcePref) = health.setSourcePref(pref)
+    val themeMode = settings.themeMode
+    fun setThemeMode(mode: ThemeMode) = settings.setThemeMode(mode)
     fun enableDeveloperMode() = settings.setDeveloperMode(true)
     fun disableDeveloperMode() = settings.setDeveloperMode(false)
     fun clearLocalData() = vaultRepo.clear()
@@ -106,11 +109,16 @@ fun SettingsScreen(
     var taps by remember { mutableIntStateOf(0) }
     var confirmClear by remember { mutableStateOf(false) }
     var chooseSource by remember { mutableStateOf(false) }
+    var chooseTheme by remember { mutableStateOf(false) }
+    val themeMode by vm.themeMode.collectAsStateWithLifecycle()
 
     ScreenFrame("설정", eyebrow = "SETTINGS", onBack = onBack) {
         Section("데이터")
         SettingsRow("데이터 출처", sourceSummary(pref, connection), { chooseSource = true })
         SettingsRow("연결과 기록 안내", connectionSummary(connection), onConnection)
+
+        Section("화면")
+        SettingsRow("화면 모드", themeMode.label, { chooseTheme = true })
 
         Section("기록 관리")
         SettingsRow("엽서 보관함", "이 기기에 ${vault.cards.size}장", onVault)
@@ -155,6 +163,21 @@ fun SettingsScreen(
                 }
             },
             confirmButton = { TextButton({ chooseSource = false }) { Text("닫기") } },
+        )
+    }
+
+    if (chooseTheme) {
+        AlertDialog(
+            onDismissRequest = { chooseTheme = false },
+            title = { Text("화면 모드") },
+            text = {
+                Column {
+                    ThemeMode.entries.forEach { m ->
+                        SourceOption(m.label, m.summary, themeMode == m) { vm.setThemeMode(m); chooseTheme = false }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ chooseTheme = false }) { Text("닫기") } },
         )
     }
 
@@ -214,12 +237,11 @@ private fun SettingsRow(title: String, summary: String?, onClick: () -> Unit, da
             .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(title, style = ReplayType.body, color = if (danger) DANGER else c.ink)
+        Text(title, style = ReplayType.body, color = if (danger) c.danger else c.ink)
         if (!summary.isNullOrEmpty()) Text(summary, style = ReplayType.small, color = c.muted)
     }
 }
 
-private val DANGER = androidx.compose.ui.graphics.Color(0xFFB3261E)
 
 @Composable
 private fun SourceOption(title: String, summary: String, selected: Boolean, onSelect: () -> Unit) {

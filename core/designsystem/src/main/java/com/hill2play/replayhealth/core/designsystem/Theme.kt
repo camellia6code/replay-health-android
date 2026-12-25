@@ -1,19 +1,31 @@
 package com.hill2play.replayhealth.core.designsystem
 
+import android.provider.Settings
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.googlefonts.Font
+import androidx.compose.ui.text.googlefonts.GoogleFont
 import androidx.compose.ui.unit.sp
 import com.hill2play.replayhealth.core.model.FlowMode
 
-/** 웹앱 `app/globals.css`의 `.app` / `.theme-b` 변수. */
+/**
+ * 색. 밝은 색은 웹앱 `app/globals.css`의 `.app`(A) / `.theme-b`(B) 변수 그대로다.
+ * 어두운 색은 웹앱에 없어 같은 색 계열로 만들었다(본문 대비 14:1 이상, 보조 글자 6.9:1 이상).
+ * 엽서(paper)는 "종이 한 장"이라 어두운 모드에서도 밝은 종이색을 유지한다(저장되는 PNG와 같게).
+ */
 @Immutable
 data class ReplayColors(
     val bg: Color,
@@ -22,7 +34,9 @@ data class ReplayColors(
     val soft: Color,
     val muted: Color,
     val bar: Color,
-    val onPrimary: Color = Color(0xFFFFF9E8),
+    val onPrimary: Color,
+    val danger: Color,
+    val isDark: Boolean,
     val paper: Color = Color(0xFFF0EBD9),
     val paperInk: Color = Color(0xFF193B37),
     val paperMuted: Color = Color(0xFF62746C),
@@ -31,40 +45,114 @@ data class ReplayColors(
         val A = ReplayColors(
             bg = Color(0xFFFBFAF5), ink = Color(0xFF193B37), primary = Color(0xFF204E49),
             soft = Color(0xFFE9EEE5), muted = Color(0xFF62746C), bar = Color(0xFFADBFAF),
+            onPrimary = Color(0xFFFFF9E8), danger = Color(0xFFA33A2E), isDark = false,
         )
         val B = ReplayColors(
             bg = Color(0xFFFAFCFC), ink = Color(0xFF233F52), primary = Color(0xFF2D5065),
             soft = Color(0xFFE8EFF2), muted = Color(0xFF536D7D), bar = Color(0xFFB5C9D3),
+            onPrimary = Color(0xFFFFF9E8), danger = Color(0xFFA33A2E), isDark = false,
         )
-        fun of(mode: FlowMode) = if (mode == FlowMode.B) B else A
+        val ADark = ReplayColors(
+            bg = Color(0xFF121A18), ink = Color(0xFFE3ECE7), primary = Color(0xFF9FCBBF),
+            soft = Color(0xFF1F2B28), muted = Color(0xFFA3B6AE), bar = Color(0xFF476459),
+            onPrimary = Color(0xFF0E2421), danger = Color(0xFFF2B8B5), isDark = true,
+        )
+        val BDark = ReplayColors(
+            bg = Color(0xFF10171C), ink = Color(0xFFE1EAF0), primary = Color(0xFFA3C4D8),
+            soft = Color(0xFF1D272E), muted = Color(0xFFA0B4C1), bar = Color(0xFF46606F),
+            onPrimary = Color(0xFF0D2130), danger = Color(0xFFF2B8B5), isDark = true,
+        )
+
+        fun of(mode: FlowMode, dark: Boolean = false) = when {
+            mode == FlowMode.B && dark -> BDark
+            mode == FlowMode.B -> B
+            dark -> ADark
+            else -> A
+        }
     }
 }
 
 val LocalReplayColors = staticCompositionLocalOf { ReplayColors.A }
 
-/** 웹앱 글자 크기 (Noto Sans KR → 시스템 산세리프, Roboto Serif → 시스템 세리프). */
+/** 시스템 "애니메이션 제거"가 켜져 있으면 true. 화면 전환 같은 꾸밈 애니메이션을 끈다. */
+val LocalReduceMotion = staticCompositionLocalOf { false }
+
+// ---------------------------------------------------------------- 글꼴
+
+/**
+ * 웹앱과 같은 Noto Sans KR(400·500·700)과 Roboto Serif(400).
+ * 한글 글꼴은 수 MB라 앱에 넣지 않고 Google Play 서비스의 글꼴 다운로드를 쓴다(기기에 한 번 받아 앱끼리 공유).
+ * 받기 전이나 받을 수 없으면 시스템 글꼴로 보인다.
+ */
+private val fontProvider = GoogleFont.Provider(
+    providerAuthority = "com.google.android.gms.fonts",
+    providerPackage = "com.google.android.gms",
+    certificates = R.array.com_google_android_gms_fonts_certs,
+)
+
+private val notoSansKr = GoogleFont("Noto Sans KR")
+
+val NotoSansKr = FontFamily(
+    Font(notoSansKr, fontProvider, FontWeight.Normal),
+    Font(notoSansKr, fontProvider, FontWeight.Medium),
+    Font(notoSansKr, fontProvider, FontWeight.Bold),
+)
+
+val RobotoSerif = FontFamily(Font(GoogleFont("Roboto Serif"), fontProvider, FontWeight.Normal))
+
+/** 웹앱 글자 크기. */
 object ReplayType {
-    val h1 = TextStyle(fontSize = 26.sp, lineHeight = 36.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.7).sp)
-    val h2 = TextStyle(fontSize = 26.sp, lineHeight = 36.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp)
-    val label = TextStyle(fontSize = 14.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
-    val body = TextStyle(fontSize = 16.sp, lineHeight = 26.sp)
-    val small = TextStyle(fontSize = 12.sp, lineHeight = 19.sp)
-    val eyebrow = TextStyle(fontSize = 10.sp, letterSpacing = 1.4.sp)
-    val metric = TextStyle(fontSize = 38.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
-    val editorial = TextStyle(fontFamily = FontFamily.Serif, fontSize = 27.sp, lineHeight = 36.sp)
-    val serifNote = TextStyle(fontFamily = FontFamily.Serif, fontSize = 18.sp, lineHeight = 28.sp)
+    val h1 = TextStyle(fontFamily = NotoSansKr, fontSize = 26.sp, lineHeight = 36.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.7).sp)
+    val h2 = TextStyle(fontFamily = NotoSansKr, fontSize = 26.sp, lineHeight = 36.sp, fontWeight = FontWeight.Normal, letterSpacing = (-0.5).sp)
+    val label = TextStyle(fontFamily = NotoSansKr, fontSize = 14.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+    val body = TextStyle(fontFamily = NotoSansKr, fontSize = 16.sp, lineHeight = 26.sp)
+    val small = TextStyle(fontFamily = NotoSansKr, fontSize = 12.sp, lineHeight = 19.sp)
+    val eyebrow = TextStyle(fontFamily = NotoSansKr, fontSize = 10.sp, letterSpacing = 1.4.sp)
+    val metric = TextStyle(fontFamily = NotoSansKr, fontSize = 38.sp, lineHeight = 48.sp, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp)
+    val editorial = TextStyle(fontFamily = RobotoSerif, fontSize = 27.sp, lineHeight = 36.sp)
+    val serifNote = TextStyle(fontFamily = RobotoSerif, fontSize = 18.sp, lineHeight = 28.sp)
 }
 
+/** Material 기본 글자(대화상자·Snackbar 등)도 같은 글꼴로. */
+private val replayTypography: Typography = Typography().let { t ->
+    fun TextStyle.noto() = copy(fontFamily = NotoSansKr)
+    t.copy(
+        displayLarge = t.displayLarge.noto(), displayMedium = t.displayMedium.noto(), displaySmall = t.displaySmall.noto(),
+        headlineLarge = t.headlineLarge.noto(), headlineMedium = t.headlineMedium.noto(), headlineSmall = t.headlineSmall.noto(),
+        titleLarge = t.titleLarge.noto(), titleMedium = t.titleMedium.noto(), titleSmall = t.titleSmall.noto(),
+        bodyLarge = t.bodyLarge.noto(), bodyMedium = t.bodyMedium.noto(), bodySmall = t.bodySmall.noto(),
+        labelLarge = t.labelLarge.noto(), labelMedium = t.labelMedium.noto(), labelSmall = t.labelSmall.noto(),
+    )
+}
+
+private fun ReplayColors.toScheme(): ColorScheme =
+    if (isDark) {
+        darkColorScheme(
+            primary = primary, onPrimary = onPrimary, background = bg, onBackground = ink,
+            surface = soft, onSurface = ink, surfaceVariant = soft, onSurfaceVariant = muted,
+            surfaceContainerHigh = soft, secondaryContainer = soft, onSecondaryContainer = ink,
+            inverseSurface = ink, inverseOnSurface = bg, error = danger,
+        )
+    } else {
+        lightColorScheme(
+            primary = primary, onPrimary = onPrimary, background = bg, onBackground = ink,
+            surface = bg, onSurface = ink, surfaceVariant = soft, onSurfaceVariant = muted,
+            secondaryContainer = soft, onSecondaryContainer = ink, error = danger,
+        )
+    }
+
 @Composable
-fun ReplayTheme(mode: FlowMode, content: @Composable () -> Unit) {
-    val c = ReplayColors.of(mode)
-    MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = c.primary, onPrimary = c.onPrimary, background = c.bg, onBackground = c.ink,
-            surface = c.bg, onSurface = c.ink, surfaceVariant = c.soft, onSurfaceVariant = c.muted,
-            secondaryContainer = c.soft, onSecondaryContainer = c.ink,
-        ),
-    ) {
-        CompositionLocalProvider(LocalReplayColors provides c, content = content)
+fun ReplayTheme(mode: FlowMode, dark: Boolean = false, content: @Composable () -> Unit) {
+    val c = ReplayColors.of(mode, dark)
+    val context = LocalContext.current
+    val reduceMotion = remember(context) {
+        Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+    }
+    MaterialTheme(colorScheme = c.toScheme(), typography = replayTypography) {
+        CompositionLocalProvider(
+            LocalReplayColors provides c,
+            LocalReduceMotion provides reduceMotion,
+            content = content,
+        )
     }
 }

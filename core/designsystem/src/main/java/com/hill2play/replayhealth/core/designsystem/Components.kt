@@ -83,7 +83,7 @@ fun TextLink(
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
             .padding(vertical = 12.dp, horizontal = 4.dp),
         style = ReplayType.small.copy(fontSize = ReplayType.label.fontSize, textDecoration = TextDecoration.Underline),
-        color = if (danger) Color(0xFFA33A2E) else c.muted,
+        color = if (danger) c.danger else c.muted,
     )
 }
 

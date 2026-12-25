@@ -1,0 +1,9 @@
+<resources>
+    <!-- 다크 모드의 시작 화면(창 배경). 앱 A 테마의 어두운 배경색과 같다. -->
+    <style name="Theme.ReplayHealth" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowBackground">#121A18</item>
+    </style>
+</resources>

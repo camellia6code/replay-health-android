@@ -1,14 +1,22 @@
 package com.hill2play.replayhealth
 
 import android.app.Application
+import android.app.UiModeManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.HealthSource
+import com.hill2play.replayhealth.core.data.ThemeMode
 import com.hill2play.replayhealth.ui.ReplayApp
 import dagger.hilt.android.AndroidEntryPoint
 import dagger.hilt.android.HiltAndroidApp
@@ -24,12 +32,38 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // 밝은 배경 위에 어두운 상태바 아이콘
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
-        )
-        setContent { ReplayApp(health, settings) }
+        enableEdgeToEdge()
+        setContent {
+            val themeMode by settings.themeMode.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val dark = when (themeMode) {
+                ThemeMode.SYSTEM -> systemDark
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            // 배경이 밝으면 어두운 상태바 아이콘, 어두우면 밝은 아이콘
+            DisposableEffect(dark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                    navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { dark },
+                )
+                onDispose {}
+            }
+            // Android 12+: 앱별 야간 모드로 저장해 두면 다음 실행의 시작 화면(창 배경)도 같은 모드로 뜬다.
+            LaunchedEffect(themeMode) { applyAppNightMode(themeMode) }
+            ReplayApp(health, settings, dark)
+        }
+    }
+
+    private fun applyAppNightMode(mode: ThemeMode) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
+        val ui = getSystemService(UiModeManager::class.java) ?: return
+        val want = when (mode) {
+            ThemeMode.SYSTEM -> UiModeManager.MODE_NIGHT_AUTO
+            ThemeMode.LIGHT -> UiModeManager.MODE_NIGHT_NO
+            ThemeMode.DARK -> UiModeManager.MODE_NIGHT_YES
+        }
+        ui.setApplicationNightMode(want)
     }
 
     override fun onResume() {

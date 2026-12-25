@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +52,7 @@ import com.hill2play.replayhealth.R
 import com.hill2play.replayhealth.core.data.AppSettings
 import com.hill2play.replayhealth.core.data.HealthSource
 import com.hill2play.replayhealth.core.designsystem.LocalNotify
+import com.hill2play.replayhealth.core.designsystem.LocalReduceMotion
 import com.hill2play.replayhealth.core.designsystem.LocalReplayColors
 import com.hill2play.replayhealth.core.designsystem.ReplayTheme
 import com.hill2play.replayhealth.core.designsystem.ReplayType
@@ -96,7 +103,7 @@ object Routes {
 }
 
 @Composable
-fun ReplayApp(health: HealthSource, settings: AppSettings) {
+fun ReplayApp(health: HealthSource, settings: AppSettings, dark: Boolean) {
     val nav = rememberNavController()
     // 첫 실행이면 안내부터. 시작 화면은 처음 한 번만 정한다.
     val start = remember { if (settings.onboardingDone.value) Routes.HOME else Routes.ONBOARDING }
@@ -116,11 +123,15 @@ fun ReplayApp(health: HealthSource, settings: AppSettings) {
     val scope = rememberCoroutineScope()
     val notify: (String) -> Unit = { msg -> scope.launch { snackbar.currentSnackbarData?.dismiss(); snackbar.showSnackbar(msg) } }
 
-    ReplayTheme(mode) {
+    ReplayTheme(mode, dark) {
         val c = LocalReplayColors.current
         CompositionLocalProvider(LocalNotify provides notify) {
             Box(Modifier.fillMaxSize().background(c.bg)) {
-                Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+                // 큰 화면(펼친 Fold, 태블릿, 가로)에서는 본문 폭을 제한하고 가운데 둔다. 막대·엽서가 늘어지지 않게.
+                Column(
+                    Modifier.align(Alignment.TopCenter).widthIn(max = MAX_CONTENT_WIDTH).fillMaxSize()
+                        .statusBarsPadding().navigationBarsPadding().imePadding(),
+                ) {
                     val onboarding = route == Routes.ONBOARDING
                     if (!onboarding) Row(
                         Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp),
@@ -199,6 +210,9 @@ private fun BottomNav(route: String, onGo: (String) -> Unit) {
  * 각 화면의 ViewModel은 Hilt가 만들고, 경로 인자(date·mode·skip 등)는 SavedStateHandle로 받는다.
  * 여기서는 경로 정의와 화면 간 이동만 맡는다.
  */
+/** 큰 화면에서 본문 최대 폭. 휴대폰 세로(약 360~450dp)에서는 영향 없음. */
+private val MAX_CONTENT_WIDTH = 640.dp
+
 /**
  * 웹앱 "이전" 버튼의 목적지.
  * @param pattern 목적지 경로 패턴, @param route 실제로 갈 경로, @param args 같은 화면인지 판단할 인자
@@ -242,7 +256,16 @@ private fun ReplayNavHost(nav: NavHostController, start: String) {
     fun replayTarget(date: LocalDate, mode: FlowMode) =
         BackTarget(Routes.REPLAY, Routes.replay(date, mode), "date" to date.toString(), "mode" to mode.key)
 
-    NavHost(nav, startDestination = start) {
+    // 시스템 "애니메이션 제거"가 켜져 있으면 화면 전환 효과를 끈다(기본은 Navigation의 0.7초 페이드).
+    val reduceMotion = LocalReduceMotion.current
+    NavHost(
+        nav,
+        startDestination = start,
+        enterTransition = { if (reduceMotion) EnterTransition.None else fadeIn(animationSpec = tween(700)) },
+        exitTransition = { if (reduceMotion) ExitTransition.None else fadeOut(animationSpec = tween(700)) },
+        popEnterTransition = { if (reduceMotion) EnterTransition.None else fadeIn(animationSpec = tween(700)) },
+        popExitTransition = { if (reduceMotion) ExitTransition.None else fadeOut(animationSpec = tween(700)) },
+    ) {
         composable(Routes.ONBOARDING) {
             OnboardingScreen(onDone = {
                 nav.navigate(Routes.HOME) { popUpTo(Routes.ONBOARDING) { inclusive = true } }
